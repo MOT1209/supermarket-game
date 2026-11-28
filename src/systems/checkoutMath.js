@@ -5,8 +5,12 @@ import { rounded } from '../utils/math.js';
 const BILLS = [10, 20, 50, 100];
 const TOLERANCE = 0.005;
 
+// Larger baskets (and high shelf prices) can exceed $100, where the old
+// fallback of $100 would have made the required change negative. Round up to
+// the next $100 note instead.
 export function pickBill(total) {
-  return BILLS.find((b) => b >= total) || 100;
+  const amount = Number.isFinite(total) ? Math.max(0, total) : 0;
+  return BILLS.find((b) => b >= amount) || Math.ceil(amount / 100) * 100;
 }
 
 export function changeDue(total) {

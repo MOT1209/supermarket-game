@@ -74,7 +74,8 @@ Movement is relative to the camera yaw (W always goes where you look). Movement 
 - **Daily objective (🎯)** — one rotating goal per day (serve N happy customers / earn $N / recycle N boxes). Completing it pays a bonus at closing; progress is shown in the terminal's Pricing tab and the daily report.
 - **Analytics (📊)** — each closed day is stored in `state.history` (last 60 days); the terminal shows lifetime totals, average net, best day, satisfaction rate and a 7-day profit chart. Today's runtime stats are included in the dashboard before closing.
 - **Achievements (🏆)** — seven persistent milestones (first day, $1,000 cash, 5 stars, 50 happy customers, 20 recycled boxes, 4 licenses, flawless day). They unlock at day close, during autosave, or when an old save is loaded; new unlocks appear as a toast and in the daily report.
-- **Customer preferences & patience** — each shopper prefers a product category and browses those shelves first, and has a limited patience in the checkout queue before leaving angry.
+- **Customer reviews** — the daily report ends with up to three reviews generated from the day's queues, empty shelves, prices and tips.
+- **Customer types, preferences & patience** — quick stops (1–2 items), family runs (3–6) and weekly shops (5–8) each have their own queue patience. Shoppers prefer a product category and browse those shelves first; finding it earns a tip at checkout. Price-sensitive types skip shelves priced above their tolerance, so raising prices costs sales.
 - **Operating costs** — rent ($80/day) plus utilities per refrigerator ($6/day) are deducted at closing.
 - **Dynamic pricing** — wholesale prices move daily; your shelf price is independent and clamped between cost and 4× the default markup.
 - **Checkout math** — the displayed bill, required change and card validation all come from `checkoutMath.js`, so what the UI says and what the game accepts cannot drift apart.
@@ -116,7 +117,7 @@ e2e/
   workflows/ci.yml        lint, format, unit, build and E2E checks
 ```
 
-`npm test` runs all 89 unit tests with zero test dependencies (`node --test`). `npm run test:e2e` runs nine Playwright journeys against a production build.
+`npm test` runs all 94 unit tests with zero test dependencies (`node --test`). `npm run test:e2e` runs ten Playwright journeys against a production build.
 
 ---
 
@@ -192,7 +193,8 @@ npm run test:e2e       # Playwright (شغّل npx playwright install chromium م
 - **الهدف اليومي (🎯)** — هدف متغيّر واحد كل يوم (خدمة N عميلًا سعيدًا / كسب N دولارًا / إعادة تدوير N صندوقًا). إتمامه يمنح مكافأة عند الإغلاق؛ ويظهر التقدم في تبويب التسعير بالطرفية وفي التقرير اليومي.
 - **التحليلات (📊)** — يُخزَّن كل يوم مغلق في `state.history` (آخر 60 يومًا)؛ وتعرض الطرفية الإجماليات التراكمية ومتوسط الصافي وأفضل يوم ونسبة الرضا ومخطط أرباح 7 أيام. وتُضمَّن إحصاءات اليوم الجارية في اللوحة قبل الإغلاق.
 - **الإنجازات (🏆)** — سبعة إنجازات دائمة (أول يوم، 1,000$ نقدًا، 5 نجوم، 50 عميلًا سعيدًا، 20 صندوقًا معاد تدويره، 4 تراخيص، يوم بلا أخطاء). تُفتح عند إغلاق اليوم أو أثناء الحفظ التلقائي أو عند تحميل حفظ قديم؛ وتظهر الإنجازات الجديدة كإشعار وفي التقرير اليومي.
-- **تفضيلات العملاء وصبرهم** — لكل متسوق فئة منتجات مفضلة يبدأ بالتسوق منها، وصبر محدود في طابور الدفع قبل أن يغادر غاضبًا.
+- **مراجعات العملاء** — ينتهي التقرير اليومي بما يصل إلى ثلاث مراجعات مولّدة من طوابير اليوم والرفوف الفارغة والأسعار والبقشيش.
+- **أنواع العملاء وتفضيلاتهم وصبرهم** — مرتاح سريع (1–2 منتجًا)، وتسوق عائلي (3–6)، وتسوق أسبوعي (5–8)، ولكل نوع صبر مختلف في طابور الدفع. يفضّل المتسوق فئة منتجات ويبدأ بها؛ ووجودها يمنحه بقشيشًا عند الدفع. ويتخطى النوع الحساس للسعر الرفوف التي يتجاوز سعرها حدّه، فرفع الأسعار يكلّفك مبيعات.
 - **تكاليف التشغيل** — الإيجار (80$ يوميًا) إضافة إلى مرافق كل ثلاجة (6$ يوميًا) تُخصم عند الإغلاق.
 - **التسعير الديناميكي** — تتحرك أسعار الجملة يوميًا؛ وسعر الرف مستقل ومقيّد بين التكلفة و4 أضعاف هامش الربح الافتراضي.
 - **حسابات الدفع** — الفاتورة المعروضة والباقي المطلوب والتحقق من البطاقة تأتي كلها من `checkoutMath.js`، فلا يمكن أن يختلف ما تعرضه الواجهة عما تقبله اللعبة.
@@ -233,4 +235,4 @@ e2e/
   workflows/ci.yml        فحوصات lint والتنسيق والوحدة والبناء وE2E
 ```
 
-يشغّل `npm test` جميع اختبارات الوحدة البالغ عددها 89 دون أي تبعيات اختبار (`node --test`). ويشغّل `npm run test:e2e` تسع رحلات Playwright ضد بناء الإنتاج.
+يشغّل `npm test` جميع اختبارات الوحدة البالغ عددها 94 دون أي تبعيات اختبار (`node --test`). ويشغّل `npm run test:e2e` عشر رحلات Playwright ضد بناء الإنتاج.

@@ -13,7 +13,9 @@ test('pickBill chooses the smallest bill that covers the total', () => {
   assert.equal(pickBill(9.18), 10);
   assert.equal(pickBill(20), 20);
   assert.equal(pickBill(20.01), 50);
-  assert.equal(pickBill(150), 100);
+  assert.equal(pickBill(100), 100);
+  assert.equal(pickBill(100.01), 200);
+  assert.equal(pickBill(150), 200);
 });
 
 test('changeDue rounds away floating point noise', () => {

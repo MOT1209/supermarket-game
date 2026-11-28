@@ -37,3 +37,21 @@ export function resetSellPrice(game, pid) {
   game.state.sellPrices[pid] = sellPrice(pid);
   game.save();
 }
+
+// The reference price shoppers compare against: the default shelf price, or
+// the current wholesale cost plus the default markup when costs spike.
+export function marketPrice(game, pid) {
+  const product = PRODUCTS[pid];
+  if (!product) return 0;
+  const wholesale = game?.state?.prices?.[pid];
+  const cost = Number.isFinite(wholesale) ? wholesale : product.price;
+  return Math.max(sellPrice(pid), cost * DEFAULT_MARKUP);
+}
+
+// Each customer type passes its own tolerance. A price at or below the market
+// reference is always accepted; higher prices reduce who is willing to buy.
+export function priceAccepted(game, pid, tolerance = 1.2) {
+  if (!PRODUCTS[pid]) return false;
+  const limit = marketPrice(game, pid) * Math.max(1, tolerance);
+  return currentSellPrice(game, pid) <= limit + 0.005;
+}

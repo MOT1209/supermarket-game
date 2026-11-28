@@ -184,3 +184,52 @@ export function rosterSummary() {
   }
   return { total: CUSTOMER_CHARACTERS.length, ageGroups: counts, gender };
 }
+
+// Shopper archetypes. The type owns the basket size, queue patience, price
+// tolerance and tip rate so the shopping loop can be tuned without touching
+// Customer.js.
+export const CUSTOMER_TYPES = Object.freeze([
+  {
+    id: 'quick',
+    label: 'Quick stop',
+    items: [1, 2],
+    patience: [18, 28],
+    priceTolerance: 1.22,
+    tipRate: 0.04,
+    weight: 0.45
+  },
+  {
+    id: 'family',
+    label: 'Family shop',
+    items: [3, 6],
+    patience: [24, 38],
+    priceTolerance: 1.16,
+    tipRate: 0.05,
+    weight: 0.3
+  },
+  {
+    id: 'weekly',
+    label: 'Weekly shop',
+    items: [5, 8],
+    patience: [32, 50],
+    priceTolerance: 1.1,
+    tipRate: 0.08,
+    weight: 0.25
+  }
+]);
+
+const TYPE_WEIGHT = CUSTOMER_TYPES.reduce((sum, type) => sum + type.weight, 0);
+
+/** Weighted random shopper type. Pass a seeded RNG for deterministic tests. */
+export function pickCustomerType(random = Math.random) {
+  let roll = random() * TYPE_WEIGHT;
+  for (const type of CUSTOMER_TYPES) {
+    roll -= type.weight;
+    if (roll <= 0) return type;
+  }
+  return CUSTOMER_TYPES[CUSTOMER_TYPES.length - 1];
+}
+
+export function customerTypeById(id) {
+  return CUSTOMER_TYPES.find((type) => type.id === id) || null;
+}

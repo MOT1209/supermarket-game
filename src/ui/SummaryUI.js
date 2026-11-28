@@ -26,12 +26,29 @@ export default class SummaryUI {
     const buildHtml = data.buildCost
       ? `<div class="stat"><span>🔨 Build Costs</span><b class="money">-${money(data.buildCost)}</b></div>`
       : '';
+    const tipsHtml = data.tips
+      ? `<div class="stat"><span>💝 Customer Tips</span><b class="money">${money(data.tips)}</b></div>`
+      : '';
     const achievementsHtml = data.achievements?.length
       ? `<div class="stat" style="border-color:#f5c518"><span>🏆 New achievements</span><b>${data.achievements.map((a) => `${a.icon} ${a.name}`).join(' · ')}</b></div>`
+      : '';
+    const reviewsHtml = data.reviews?.length
+      ? `<div class="reviews">
+        <div class="small" style="margin-bottom:4px">💬 Customer reviews</div>
+        ${data.reviews
+          .map(
+            (r) => `<div class="review">
+              <div class="review-stars">${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)}</div>
+              <div class="review-text">“${r.text}”<span class="review-author">— ${r.author}</span></div>
+            </div>`
+          )
+          .join('')}
+      </div>`
       : '';
 
     el.summaryBody.innerHTML = `
       <div class="stat"><span>🛒 Total Revenue</span><b class="money">${money(data.revenue)}</b></div>
+      ${tipsHtml}
       <div class="stat"><span>📦 Stock Costs</span><b class="money">-${money(data.stockCost)}</b></div>
       <div class="stat"><span>👥 Staff Wages</span><b class="money">-${money(data.wages)}</b></div>
       ${upkeepHtml}
@@ -43,7 +60,8 @@ export default class SummaryUI {
       ${achievementsHtml}
       <div class="stat"><span>😊 Happy Customers</span><b>${data.happy}</b></div>
       <div class="stat"><span>😠 Angry Customers</span><b>${data.angry}</b></div>
-      <div class="stat"><span>💵 Cash on hand</span><b class="money">${money(data.cash)}</b></div>`;
+      <div class="stat"><span>💵 Cash on hand</span><b class="money">${money(data.cash)}</b></div>
+      ${reviewsHtml}`;
     this.ui.show('summary');
   }
 

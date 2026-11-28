@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { MAX_CUSTOMERS, CATEGORIES, PRODUCTS } from '../data/products.js';
 import { pick, rand, rounded } from '../utils/math.js';
 import { emojiTexture } from '../utils/textures.js';
-import { currentSellPrice } from '../systems/Pricing.js';
+import { currentSellPrice, priceAccepted } from '../systems/Pricing.js';
 import { onHappyCustomer, onAngryCustomer } from '../systems/Reputation.js';
 import { cloneCharacter, loadModel } from '../utils/AssetLoader.js';
 import { refreshShelfVisual } from '../world/ShelfFactory.js';
-import { CITY_PEDESTRIAN_CHARACTERS, pickCustomerCharacter } from '../data/customers.js';
+import {
+  CITY_PEDESTRIAN_CHARACTERS,
+  pickCustomerCharacter,
+  pickCustomerType
+} from '../data/customers.js';
 import { makeCarryProp, releaseCarryProp } from './CustomerProps.js';
 
 // Clips that play once and clamp; everything else loops.
@@ -23,6 +27,8 @@ const ONE_SHOT = new Set([
 
 const WALK_SPEED = (character) =>
   character.speed * (character.carry === 'cart' ? 0.82 : character.carry === 'basket' ? 0.92 : 1);
+
+const randInt = (min, max) => Math.floor(rand(min, max + 1));
 
 function makeEmoji(height) {
   const s = new THREE.Sprite(
@@ -146,6 +152,7 @@ export function spawnCustomer(game) {
 
   const character = pickFreshCharacter(game, pendingChars);
   pendingChars.push(character.id);
+  const type = pickCustomerType();
   const token = game.runtime.spawnToken || 0;
   const release = () => {
     const index = pending.indexOf(spot);
@@ -173,6 +180,7 @@ export function spawnCustomer(game) {
       const c = {
         group: model,
         character,
+        type,
         height: character.height,
         carry: character.carry,
         prop,
@@ -186,13 +194,16 @@ export function spawnCustomer(game) {
         state: 'enter',
         timer: 0,
         basket: [],
+        basketTarget: randInt(type.items[0], type.items[1]),
+        attempts: 0,
+        reportedOverpriced: false,
         queueIndex: -1,
         emojiTimer: 0,
         visits: 0,
         moving: false,
         walkPhase: rand(0, 6),
         pref: pick(CATEGORIES),
-        patience: rand(22, 40),
+        patience: randInt(type.patience[0], type.patience[1]),
         prefFound: false,
         exitTarget: { x: rand(-1.6, 1.6), z: 16.5 }
       };
@@ -208,6 +219,16 @@ export function spawnCustomer(game) {
 
 export const basketTotal = (game, c) =>
   rounded(c.basket.reduce((t, pid) => t + currentSellPrice(game, pid), 0));
+
+// A shopper who finds their preferred category leaves a tip at the till. The
+// basket and tip are calculated in one place so the checkout UI, cash payments
+// and the cashier all charge the same amount.
+export function saleBreakdown(game, c) {
+  const subtotal = basketTotal(game, c);
+  const tipRate = c.prefFound ? c.type?.tipRate || 0 : 0;
+  const tip = tipRate > 0 ? rounded(subtotal * tipRate) : 0;
+  return { subtotal, tip, total: rounded(subtotal + tip) };
+}
 
 function removeCustomer(game, c, index) {
   game.scene.remove(c.group);
@@ -249,10 +270,11 @@ export function waitingCustomer(game) {
 }
 
 export function doAutoCheckout(game, c) {
-  const total = basketTotal(game, c);
+  const { total, tip } = saleBreakdown(game, c);
   game.state.cash = rounded(game.state.cash + total);
   game.state.lifetimeRevenue = rounded(game.state.lifetimeRevenue + total);
   game.runtime.stats.revenue += total;
+  game.runtime.stats.tips = rounded((game.runtime.stats.tips || 0) + tip);
   game.runtime.stats.happy++;
   onHappyCustomer(game);
   showEmoji(c, '😊', 2);
@@ -291,19 +313,51 @@ export function updateCustomers(game, dt) {
       c.timer -= dt;
       if (c.timer <= 0) {
         const available = runtime.shelves.filter((s) => s.stock > 0);
-        if (available.length === 0) {
-          showEmoji(c, '❓', 2.5);
-          runtime.stats.angry++;
-          onAngryCustomer(game);
-          c.state = 'angry';
-          game.audio.play('error');
-        } else if (c.visits >= 3) {
+        const tolerance = c.type?.priceTolerance ?? 1.2;
+        const affordable = available.filter((s) => priceAccepted(game, s.productId, tolerance));
+
+        const goToQueue = () => {
           c.state = 'queue';
           c.timer = 0;
-          if (basketTotal(game, c) > 15) showEmoji(c, '😠', 3);
+        };
+        const leaveAngry = () => {
+          runtime.stats.angry++;
+          onAngryCustomer(game);
+          showEmoji(c, '😠', 2.5);
+          c.state = 'angry';
+          game.audio.play('error');
+        };
+
+        if (c.basket.length >= c.basketTarget) {
+          goToQueue();
+        } else if (available.length === 0) {
+          runtime.stats.emptyShelf = (runtime.stats.emptyShelf || 0) + 1;
+          if (c.basket.length > 0) goToQueue();
+          else leaveAngry();
+        } else if (affordable.length === 0) {
+          c.attempts++;
+          if (!c.reportedOverpriced) {
+            c.reportedOverpriced = true;
+            runtime.stats.overpriced = (runtime.stats.overpriced || 0) + 1;
+            showEmoji(c, '💸', 1.8);
+          }
+          if (c.basket.length > 0) {
+            goToQueue();
+          } else if (c.attempts >= c.basketTarget + 2) {
+            runtime.stats.walkouts = (runtime.stats.walkouts || 0) + 1;
+            leaveAngry();
+          } else {
+            c.timer = rand(0.8, 1.5);
+          }
+        } else if (c.attempts >= c.basketTarget + 6) {
+          // Shelves keep changing under the shopper; take what is in the
+          // basket rather than looping forever.
+          if (c.basket.length > 0) goToQueue();
+          else leaveAngry();
         } else {
-          const prefAvail = available.filter((s) => PRODUCTS[s.productId].category === c.pref);
-          const sh = pick(prefAvail.length ? prefAvail : available);
+          c.attempts++;
+          const prefAvail = affordable.filter((s) => PRODUCTS[s.productId].category === c.pref);
+          const sh = pick(prefAvail.length ? prefAvail : affordable);
           const [sx, sz] = game.spot(sh.spot);
           c.browseTarget = [sx, sz + 1.3, sh];
           c.state = 'toShelf';
@@ -338,9 +392,10 @@ export function updateCustomers(game, dt) {
     } else if (c.state === 'wait') {
       c.patience -= dt;
       if (c.patience <= 0) {
-        showEmoji(c, '😡', 2.5);
+        runtime.stats.queueWalkouts = (runtime.stats.queueWalkouts || 0) + 1;
         runtime.stats.angry++;
         onAngryCustomer(game);
+        showEmoji(c, '😡', 2.5);
         game.audio.play('error');
         c.state = 'angry';
         reindexQueue(game);
