@@ -160,14 +160,19 @@ export const CITY_PEDESTRIAN_CHARACTERS = Object.freeze(
 
 const TOTAL_WEIGHT = CUSTOMER_CHARACTERS.reduce((sum, c) => sum + c.weight, 0);
 
+/** Single weighted roll shared by the character and shopper-type pickers. */
+function weightedPick(entries, totalWeight, random) {
+  let roll = random() * totalWeight;
+  for (const entry of entries) {
+    roll -= entry.weight;
+    if (roll <= 0) return entry;
+  }
+  return entries[entries.length - 1];
+}
+
 /** Weighted random character. Pass a seeded RNG for deterministic tests. */
 export function pickCustomerCharacter(random = Math.random) {
-  let roll = random() * TOTAL_WEIGHT;
-  for (const character of CUSTOMER_CHARACTERS) {
-    roll -= character.weight;
-    if (roll <= 0) return character;
-  }
-  return CUSTOMER_CHARACTERS[CUSTOMER_CHARACTERS.length - 1];
+  return weightedPick(CUSTOMER_CHARACTERS, TOTAL_WEIGHT, random);
 }
 
 export function customerById(id) {
@@ -222,12 +227,7 @@ const TYPE_WEIGHT = CUSTOMER_TYPES.reduce((sum, type) => sum + type.weight, 0);
 
 /** Weighted random shopper type. Pass a seeded RNG for deterministic tests. */
 export function pickCustomerType(random = Math.random) {
-  let roll = random() * TYPE_WEIGHT;
-  for (const type of CUSTOMER_TYPES) {
-    roll -= type.weight;
-    if (roll <= 0) return type;
-  }
-  return CUSTOMER_TYPES[CUSTOMER_TYPES.length - 1];
+  return weightedPick(CUSTOMER_TYPES, TYPE_WEIGHT, random);
 }
 
 export function customerTypeById(id) {

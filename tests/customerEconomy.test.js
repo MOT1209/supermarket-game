@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CUSTOMER_TYPES, pickCustomerType } from '../src/data/customers.js';
 import { defaultState } from '../src/core/SaveSystem.js';
 import { marketPrice, priceAccepted } from '../src/systems/Pricing.js';
-import { saleBreakdown } from '../src/entities/Customer.js';
+import { affordableShelves, saleBreakdown } from '../src/entities/Customer.js';
 import { customerReviews } from '../src/systems/Reviews.js';
 import { rounded } from '../src/utils/math.js';
 
@@ -71,6 +71,35 @@ test('default prices are accepted and tolerance limits higher prices', () => {
   state.sellPrices.milk = spiked;
   assert.equal(priceAccepted(game, 'milk', 1.1), true);
   assert.equal(priceAccepted(game, 'not-a-product', 1.1), false);
+});
+
+test('price-sensitive shoppers skip shelves above their tolerance', () => {
+  const game = { state: defaultState() };
+  const shelf = (productId, stock = 4) => ({ productId, stock });
+  const weekly = CUSTOMER_TYPES.find((type) => type.id === 'weekly');
+  const quick = CUSTOMER_TYPES.find((type) => type.id === 'quick');
+
+  // milk sits 15% over the market reference: inside a quick stop's tolerance,
+  // outside a weekly shopper's. bread is double the reference for everyone.
+  game.state.sellPrices.milk = rounded(marketPrice(game, 'milk') * 1.15);
+  game.state.sellPrices.bread = rounded(marketPrice(game, 'bread') * 2);
+  const shelves = [shelf('bread'), shelf('milk'), shelf('eggs'), shelf('eggs', 0)];
+
+  // The shopper never walks to the overpriced shelf, and an empty shelf is not
+  // a browsing target either.
+  assert.deepEqual(
+    affordableShelves(game, shelves, weekly).map((s) => s.productId),
+    ['eggs']
+  );
+  assert.deepEqual(
+    affordableShelves(game, shelves, quick).map((s) => s.productId),
+    ['milk', 'eggs']
+  );
+
+  // Nothing affordable means no browsing target at all: this is the state that
+  // sends a shopper to the till with a partial basket or out of the door.
+  game.state.sellPrices.eggs = rounded(marketPrice(game, 'eggs') * 2);
+  assert.deepEqual(affordableShelves(game, shelves, weekly), []);
 });
 
 test('tips are paid only when the preferred category is found', () => {

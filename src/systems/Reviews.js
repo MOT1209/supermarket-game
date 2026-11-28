@@ -17,22 +17,24 @@ const REVIEWERS = [
 
 const MAX_REVIEWS = 3;
 
-const stars = (n) => Math.max(1, Math.min(5, Math.round(Number(n) || 1)));
+// Day records reach this module straight from the save file, so coerce the
+// counters the same way Analytics does.
+const whole = (value) => Math.max(0, Math.floor(Number(value) || 0));
 
 export function customerReviews(record = {}) {
-  const day = Math.max(1, Math.floor(Number(record.day) || 1));
-  const happy = Math.max(0, Math.floor(Number(record.happy) || 0));
-  const angry = Math.max(0, Math.floor(Number(record.angry) || 0));
+  const day = Math.max(1, whole(record.day));
+  const happy = whole(record.happy);
+  const angry = whole(record.angry);
   const tips = Math.max(0, Number(record.tips) || 0);
-  const overpriced = Math.max(0, Math.floor(Number(record.overpriced) || 0));
-  const walkouts = Math.max(0, Math.floor(Number(record.walkouts) || 0));
-  const queueWalkouts = Math.max(0, Math.floor(Number(record.queueWalkouts) || 0));
-  const emptyShelf = Math.max(0, Math.floor(Number(record.emptyShelf) || 0));
+  const overpriced = whole(record.overpriced);
+  const walkouts = whole(record.walkouts);
+  const queueWalkouts = whole(record.queueWalkouts);
+  const emptyShelf = whole(record.emptyShelf);
 
   const reviews = [];
-  const add = (rating, text) => {
+  const add = (stars, text) => {
     reviews.push({
-      stars: stars(rating),
+      stars,
       author: REVIEWERS[(day * 7 + reviews.length * 3) % REVIEWERS.length],
       text
     });

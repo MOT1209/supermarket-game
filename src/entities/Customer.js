@@ -225,8 +225,7 @@ export const basketTotal = (game, c) =>
 // and the cashier all charge the same amount.
 export function saleBreakdown(game, c) {
   const subtotal = basketTotal(game, c);
-  const tipRate = c.prefFound ? c.type?.tipRate || 0 : 0;
-  const tip = tipRate > 0 ? rounded(subtotal * tipRate) : 0;
+  const tip = c.prefFound ? rounded(subtotal * (c.type?.tipRate || 0)) : 0;
   return { subtotal, tip, total: rounded(subtotal + tip) };
 }
 
@@ -291,6 +290,70 @@ export function warmCustomerModels() {
   });
 }
 
+// Price sensitivity: a shopper only considers stocked shelves inside their
+// type's tolerance, so an empty list means every price on the floor is too high
+// for them.
+export function affordableShelves(game, shelves, type) {
+  const tolerance = type?.priceTolerance ?? 1.2;
+  return shelves.filter((s) => s.stock > 0 && priceAccepted(game, s.productId, tolerance));
+}
+
+// One browse tick: head to the till with a full basket, walk to a shelf the
+// shopper accepts, or give up when the store has nothing they will pay for.
+function browseForItem(game, c) {
+  const stats = game.runtime.stats;
+  const stocked = game.runtime.shelves.filter((s) => s.stock > 0);
+  const affordable = affordableShelves(game, stocked, c.type);
+
+  const goToQueue = () => {
+    c.state = 'queue';
+    c.timer = 0;
+  };
+  const leaveAngry = () => {
+    stats.angry++;
+    onAngryCustomer(game);
+    showEmoji(c, '😠', 2.5);
+    c.state = 'angry';
+    game.audio.play('error');
+  };
+
+  if (c.basket.length >= c.basketTarget) return goToQueue();
+
+  if (stocked.length === 0) {
+    stats.emptyShelf = (stats.emptyShelf || 0) + 1;
+    return c.basket.length > 0 ? goToQueue() : leaveAngry();
+  }
+
+  if (affordable.length === 0) {
+    c.attempts++;
+    if (!c.reportedOverpriced) {
+      c.reportedOverpriced = true;
+      stats.overpriced = (stats.overpriced || 0) + 1;
+      showEmoji(c, '💸', 1.8);
+    }
+    if (c.basket.length > 0) return goToQueue();
+    if (c.attempts >= c.basketTarget + 2) {
+      stats.walkouts = (stats.walkouts || 0) + 1;
+      return leaveAngry();
+    }
+    c.timer = rand(0.8, 1.5);
+    return;
+  }
+
+  // Shelves keep changing under the shopper; take what is in the basket rather
+  // than looping forever.
+  if (c.attempts >= c.basketTarget + 6) {
+    return c.basket.length > 0 ? goToQueue() : leaveAngry();
+  }
+
+  c.attempts++;
+  const preferred = affordable.filter((s) => PRODUCTS[s.productId].category === c.pref);
+  const sh = pick(preferred.length ? preferred : affordable);
+  const [sx, sz] = game.spot(sh.spot);
+  c.browseTarget = [sx, sz + 1.3, sh];
+  c.state = 'toShelf';
+}
+
 export function updateCustomers(game, dt) {
   const { runtime, state } = game;
   reindexQueue(game);
@@ -311,58 +374,7 @@ export function updateCustomers(game, dt) {
       }
     } else if (c.state === 'browse') {
       c.timer -= dt;
-      if (c.timer <= 0) {
-        const available = runtime.shelves.filter((s) => s.stock > 0);
-        const tolerance = c.type?.priceTolerance ?? 1.2;
-        const affordable = available.filter((s) => priceAccepted(game, s.productId, tolerance));
-
-        const goToQueue = () => {
-          c.state = 'queue';
-          c.timer = 0;
-        };
-        const leaveAngry = () => {
-          runtime.stats.angry++;
-          onAngryCustomer(game);
-          showEmoji(c, '😠', 2.5);
-          c.state = 'angry';
-          game.audio.play('error');
-        };
-
-        if (c.basket.length >= c.basketTarget) {
-          goToQueue();
-        } else if (available.length === 0) {
-          runtime.stats.emptyShelf = (runtime.stats.emptyShelf || 0) + 1;
-          if (c.basket.length > 0) goToQueue();
-          else leaveAngry();
-        } else if (affordable.length === 0) {
-          c.attempts++;
-          if (!c.reportedOverpriced) {
-            c.reportedOverpriced = true;
-            runtime.stats.overpriced = (runtime.stats.overpriced || 0) + 1;
-            showEmoji(c, '💸', 1.8);
-          }
-          if (c.basket.length > 0) {
-            goToQueue();
-          } else if (c.attempts >= c.basketTarget + 2) {
-            runtime.stats.walkouts = (runtime.stats.walkouts || 0) + 1;
-            leaveAngry();
-          } else {
-            c.timer = rand(0.8, 1.5);
-          }
-        } else if (c.attempts >= c.basketTarget + 6) {
-          // Shelves keep changing under the shopper; take what is in the
-          // basket rather than looping forever.
-          if (c.basket.length > 0) goToQueue();
-          else leaveAngry();
-        } else {
-          c.attempts++;
-          const prefAvail = affordable.filter((s) => PRODUCTS[s.productId].category === c.pref);
-          const sh = pick(prefAvail.length ? prefAvail : affordable);
-          const [sx, sz] = game.spot(sh.spot);
-          c.browseTarget = [sx, sz + 1.3, sh];
-          c.state = 'toShelf';
-        }
-      }
+      if (c.timer <= 0) browseForItem(game, c);
     } else if (c.state === 'toShelf') {
       const t = c.browseTarget;
       if (moveToward(c, t[0], t[1], WALK_SPEED(c.character), dt)) {
