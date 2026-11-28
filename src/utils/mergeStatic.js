@@ -141,13 +141,9 @@ export function mergeStaticMeshes(
     const finish = vertexColors ? finishKey(mat) : null;
     const attrs = Object.keys(geo.attributes).sort().join(',');
     const key = vertexColors
-      ? [
-          finish,
-          attrs,
-          mesh.castShadow ? 1 : 0,
-          mesh.receiveShadow ? 1 : 0,
-          mesh.renderOrder
-        ].join('|')
+      ? [finish, attrs, mesh.castShadow ? 1 : 0, mesh.receiveShadow ? 1 : 0, mesh.renderOrder].join(
+          '|'
+        )
       : [
           mat.uuid,
           attrs,
