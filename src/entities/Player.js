@@ -33,7 +33,6 @@ export default class Player {
     this._forward = new THREE.Vector3();
     this._right = new THREE.Vector3();
     this._carryDir = new THREE.Vector3();
-    this._carryLift = new THREE.Vector3(0, -0.5, 0);
     this.view = VIEW_MODES.has(game.state.viewMode) ? game.state.viewMode : 'first';
     const model = game.state.playerModel === 'female' ? 'female' : 'male';
     this.attachViewModel(model);
@@ -200,7 +199,7 @@ export default class Player {
     if (this.view === 'first') {
       const dir = this._carryDir.set(0, 0, -1).applyQuaternion(this.game.camera.quaternion);
       carried.group.position.copy(this.game.camera.position).addScaledVector(dir, 1.3);
-      carried.group.position.add(this._carryLift);
+      carried.group.position.y -= 0.5;
       carried.group.rotation.set(0, this.yaw, 0);
       return;
     }

@@ -138,10 +138,11 @@ export function mergeStaticMeshes(
     const relative = new THREE.Matrix4().copy(rootInverse).multiply(mesh.matrixWorld);
     geo.applyMatrix4(relative);
     if (vertexColors) applyVertexColor(geo, mat);
+    const finish = vertexColors ? finishKey(mat) : null;
     const attrs = Object.keys(geo.attributes).sort().join(',');
     const key = vertexColors
       ? [
-          finishKey(mat),
+          finish,
           attrs,
           mesh.castShadow ? 1 : 0,
           mesh.receiveShadow ? 1 : 0,
@@ -157,7 +158,7 @@ export function mergeStaticMeshes(
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = {
-        material: vertexColors ? vertexMaterial(finishKey(mat), mat) : mat,
+        material: vertexColors ? vertexMaterial(finish, mat) : mat,
         geos: [],
         castShadow: mesh.castShadow,
         receiveShadow: mesh.receiveShadow,

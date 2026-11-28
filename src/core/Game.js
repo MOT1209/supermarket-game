@@ -51,7 +51,6 @@ export default class Game {
     this.lastAutosave = 0;
     this.needsRender = true;
     this.interactTimer = 0;
-    this.interactTarget = null;
     // E2E uses this to exercise the simulation loop without paying for software
     // WebGL rendering. Normal gameplay never sets this query flag.
     this.renderEnabled = !location.search.includes('no_render=1');
@@ -262,8 +261,7 @@ export default class Game {
     this.interactTimer -= dt;
     if (this.interactTimer <= 0) {
       this.interactTimer = 0.12;
-      this.interactTarget = findInteract(this);
-      updatePrompt(this, this.interactTarget);
+      updatePrompt(this, findInteract(this));
     }
     this.buildSystem?.update?.(dt);
 

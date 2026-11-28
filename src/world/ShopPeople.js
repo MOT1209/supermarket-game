@@ -269,19 +269,11 @@ export function makeShopPerson({ role = 'customer', staff = false, palette = {} 
   const legL = makeLeg(-1);
   const legR = makeLeg(1);
 
-  // The body is made of many small parts, but only the limb pivots animate.
-  // Bake the static parts (body, head, face, apron, accessories) per material
-  // finish, and the parts inside each animated limb, to cut draw calls while
-  // keeping the exact same walking/gesture rig.
-  if (head) head.userData.dynamic = true;
-  mergeStaticMeshes(rig, { direct: true, vertexColors: true });
-  for (const limb of [armL, armR, legL, legR]) {
-    mergeStaticMeshes(limb, { direct: true, vertexColors: true });
-  }
-  for (const child of [...rig.children]) {
-    if (child.isGroup && child !== armL && child !== armR && child !== legL && child !== legR) {
-      mergeStaticMeshes(child, { direct: true, vertexColors: true });
-    }
+  // Only the limb pivots and the head move. Bake the static meshes inside the
+  // rig and inside each pivot group, keeping the same walking/gesture rig.
+  head.userData.dynamic = true;
+  for (const group of [rig, ...rig.children.filter((child) => child.isGroup)]) {
+    mergeStaticMeshes(group, { direct: true, vertexColors: true });
   }
 
   return {

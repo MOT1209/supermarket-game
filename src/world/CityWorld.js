@@ -70,7 +70,7 @@ function windowMaterial() {
 // calls for geometry that never moves. One InstancedMesh per material/geometry
 // keeps the same look in a handful of calls.
 function instancedBoxes(entries, material, geometry = unitBoxGeometry()) {
-  if (!entries.length) return null;
+  if (!entries.length) return new THREE.Group();
   const mesh = new THREE.InstancedMesh(geometry, material, entries.length);
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
