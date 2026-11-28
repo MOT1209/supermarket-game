@@ -43,6 +43,9 @@ export default class UIManager {
     this.shopUI = new ShopUI(game);
     this.cityUI = new CityUI(game);
     this.cityUIOpen = false;
+    this._clockText = null;
+    this._clockDay = null;
+    this._carryText = null;
     this.bindStatic();
   }
 
@@ -125,11 +128,11 @@ export default class UIManager {
   setPrompt(text) {
     const p = this.el.prompt;
     if (!text) {
-      p.style.opacity = 0;
+      if (p.style.opacity !== '0') p.style.opacity = 0;
       return;
     }
     if (p.textContent !== text) p.textContent = text;
-    p.style.opacity = 1;
+    if (p.style.opacity !== '1') p.style.opacity = 1;
   }
 
   updateHUD() {
@@ -141,11 +144,16 @@ export default class UIManager {
   }
 
   updateClock(text, day) {
+    if (text === this._clockText && day === this._clockDay) return;
+    this._clockText = text;
+    this._clockDay = day;
     this.el.timeText.textContent = text;
     if (this.el.clockBox.firstChild) this.el.clockBox.firstChild.textContent = `Day ${day}  |  `;
   }
 
   updateCarry(text) {
+    if (text === this._carryText) return;
+    this._carryText = text;
     const c = this.el.carry;
     if (!text) {
       c.style.opacity = 0;

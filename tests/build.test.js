@@ -162,7 +162,7 @@ test('removeAtLook sells back a shelf, frees its spot and untags it', () => {
 test('entering and leaving build restore the desktop mouse lock', () => {
   const game = fakeGame();
   let locked = 0;
-  game.input = { restoreLockOrPause: () => locked++ };
+  game.input = { restoreLock: () => locked++ };
 
   game.build.start();
   assert.equal(locked, 1, 'entering build re-checks the mouse lock');

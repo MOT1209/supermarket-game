@@ -49,12 +49,23 @@ export default class Game {
     this.toastTimer = 0;
     this.lastTime = performance.now();
     this.lastAutosave = 0;
+    this.needsRender = true;
+    this.interactTimer = 0;
+    this.interactTarget = null;
+    // E2E uses this to exercise the simulation loop without paying for software
+    // WebGL rendering. Normal gameplay never sets this query flag.
+    this.renderEnabled = !location.search.includes('no_render=1');
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Moving characters and traffic still need shadows, but refreshing a full
+    // city shadow pass every frame is wasteful. Refresh it every third frame;
+    // the 50 ms lag is invisible at normal walking speed.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.shadowTick = 0;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     document.getElementById('app').appendChild(this.renderer.domElement);
@@ -103,6 +114,7 @@ export default class Game {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(innerWidth, innerHeight);
+      this.needsRender = true;
     });
 
     // A hidden/closing page may not run pending timers, so persist now.
@@ -123,6 +135,7 @@ export default class Game {
     this.setMode('playing');
     this.ui.hideAll();
     this.input.clearKeys();
+    this.interactTimer = 0;
     this.lastTime = performance.now();
     if (this.input.wantsPointerLock) this.input.requestLock();
     if (this.pendingAchievements?.length) {
@@ -161,6 +174,8 @@ export default class Game {
       this.renderer.setPixelRatio(Math.min(dpr, 2));
     }
     this.renderer.shadowMap.needsUpdate = true;
+    this.needsRender = true;
+    this.shadowTick = 0;
     // Materials need a nudge to notice the shadow toggle.
     this.scene.traverse((o) => {
       if (o.isMesh && o.material) o.material.needsUpdate = true;
@@ -205,6 +220,7 @@ export default class Game {
     this.pendingAchievements = checkAchievements(this.state);
     if (this.pendingAchievements.length) this.save(false, true);
     this.player.updateCamera(1.7);
+    this.needsRender = true;
     requestAnimationFrame((t) => this.animate(t));
   }
 
@@ -219,22 +235,41 @@ export default class Game {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
-    if (this.mode === 'playing') {
-      this.player.update(dt);
-      this.updateClock(dt);
-      updateCustomers(this, dt);
-      updateStaff(this, dt);
-      updatePrompt(this, findInteract(this));
-      this.buildSystem?.update?.(dt);
-    }
-
-    this.world.updateBeacon(now / 1000);
-    this.city?.update(dt, now / 1000);
-    this.cityLife?.update(dt, now / 1000);
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;
       if (this.toastTimer <= 0) this.ui.el.msg.style.opacity = 0;
     }
+
+    // Menus, the start screen and the day summary freeze the simulation. Only
+    // draw one extra frame when something outside the loop changed the scene
+    // (resize, graphics setting, context restore) instead of rendering the
+    // whole city at 60 fps behind an overlay.
+    if (this.mode !== 'playing') {
+      if (this.needsRender && this.webgl.status !== WEBGL_LOST) {
+        if (this.renderEnabled) {
+          this.renderer.shadowMap.needsUpdate = true;
+          this.renderer.render(this.scene, this.camera);
+        }
+        this.needsRender = false;
+      }
+      return;
+    }
+
+    this.player.update(dt);
+    this.updateClock(dt);
+    updateCustomers(this, dt);
+    updateStaff(this, dt);
+    this.interactTimer -= dt;
+    if (this.interactTimer <= 0) {
+      this.interactTimer = 0.12;
+      this.interactTarget = findInteract(this);
+      updatePrompt(this, this.interactTarget);
+    }
+    this.buildSystem?.update?.(dt);
+
+    this.world.updateBeacon(now / 1000);
+    this.city?.update(dt, now / 1000);
+    this.cityLife?.update(dt, now / 1000);
     this.ui.updateCarry(
       this.runtime.carried
         ? this.runtime.carried.trash
@@ -242,19 +277,25 @@ export default class Game {
           : `📦 Carrying ${PRODUCTS[this.runtime.carried.productId].name} box (${this.runtime.carried.qty})`
         : ''
     );
-    if (this.mode === 'playing' && now - this.lastAutosave > 20000) {
+    if (now - this.lastAutosave > 20000) {
       this.lastAutosave = now;
       this.announceAchievements(checkAchievements(this.state, this.runtime.stats));
       this.save(false);
     }
     // A lost context cannot render; Three.js rebuilds its resources on restore.
-    if (this.webgl.status !== WEBGL_LOST) this.renderer.render(this.scene, this.camera);
+    if (this.renderEnabled && this.webgl.status !== WEBGL_LOST) {
+      this.shadowTick = (this.shadowTick + 1) % 3;
+      if (this.shadowTick === 0) this.renderer.shadowMap.needsUpdate = true;
+      this.renderer.render(this.scene, this.camera);
+    }
   }
 
   resumeAfterContextRestore() {
     this.lastTime = performance.now();
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.needsRender = true;
+    this.renderer.shadowMap.needsUpdate = true;
   }
 
   updateClock(dt) {
@@ -321,7 +362,7 @@ export default class Game {
       // Leave build mode in layers: a pending move first, then the mode.
       if (this.buildSystem.moveTarget) this.buildSystem.cancel();
       else this.buildSystem.stop();
-      this.input?.restoreLockOrPause?.();
+      this.input?.restoreLock?.();
     } else if (this.mode === 'playing') {
       this.pauseGame();
     } else if (this.mode === 'paused' && !this.input.justUnlocked()) {

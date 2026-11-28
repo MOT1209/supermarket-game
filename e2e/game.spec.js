@@ -12,6 +12,26 @@ async function startGame(page) {
   await expect(page.locator('#loading')).toBeHidden();
 }
 
+// Keep the simulation running at full speed but skip software WebGL drawing.
+// This exercises the real keyboard -> Input -> Player -> collision pipeline.
+async function startLiveGame(page) {
+  await page.goto('/?e2e=1&no_render=1');
+  await page.waitForFunction(() => !!window.freshMart, null, { timeout: 60_000 });
+  await page.locator('#startBtn').click();
+  await expect(page.locator('#startOverlay')).toBeHidden();
+  await page.evaluate(() => {
+    const g = window.freshMart;
+    g.ui.hideAll();
+    g.setMode('playing');
+    g.player.pos.set(0, 1.7, 26);
+    g.player.yaw = 0;
+    g.player.pitch = 0;
+    g.player.updateCamera(1.7);
+    g.input.clearKeys();
+  });
+  await page.waitForTimeout(150);
+}
+
 test('boots into the game without a fatal graphics error', async ({ page }) => {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -22,6 +42,168 @@ test('boots into the game without a fatal graphics error', async ({ page }) => {
   await expect(page.locator('#hud')).toBeVisible();
   await expect(page.locator('#cashText')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('real keyboard events move the player, respect menus, blur and collision', async ({
+  page
+}) => {
+  test.setTimeout(120_000);
+  await startLiveGame(page);
+
+  const position = () =>
+    page.evaluate(() => ({ x: window.freshMart.player.pos.x, z: window.freshMart.player.pos.z }));
+  const resetPlayer = async (x = 0, z = 26, yaw = 0) => {
+    await page.evaluate(
+      ({ x, z, yaw }) => {
+        const g = window.freshMart;
+        g.player.pos.set(x, 1.7, z);
+        g.player.yaw = yaw;
+        g.player.pitch = 0;
+        g.player.updateCamera(1.7);
+        g.lastTime = performance.now();
+      },
+      { x, z, yaw }
+    );
+    await page.waitForTimeout(60);
+  };
+  const hold = async (key, ms = 320) => {
+    await page.keyboard.down(key);
+    await page.waitForTimeout(ms);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(60);
+  };
+
+  await resetPlayer();
+  const start = await position();
+  await hold('w');
+  const afterW = await position();
+  expect(afterW.z).toBeLessThan(start.z - 0.4);
+
+  await resetPlayer();
+  await hold('s');
+  expect((await position()).z).toBeGreaterThan(26.4);
+
+  await resetPlayer();
+  await hold('a');
+  expect((await position()).x).toBeLessThan(-0.4);
+
+  await resetPlayer();
+  await hold('d');
+  expect((await position()).x).toBeGreaterThan(0.4);
+
+  // Diagonal speed is normalised, not sqrt(2) times faster.
+  await resetPlayer();
+  await page.keyboard.down('w');
+  await page.keyboard.down('d');
+  await page.waitForTimeout(80);
+  const diagonalAxes = await page.evaluate(() => {
+    const a = window.freshMart.input.getMoveAxes();
+    return Math.hypot(a.x, a.z);
+  });
+  expect(diagonalAxes).toBeGreaterThan(0.98);
+  expect(diagonalAxes).toBeLessThan(1.02);
+  await page.waitForTimeout(240);
+  await page.keyboard.up('w');
+  await page.keyboard.up('d');
+  await page.waitForTimeout(60);
+  const diagonal = await position();
+  // The axes check above is the exact speed guarantee; also confirm the actual
+  // player moved both forward and right from the real key events.
+  expect(diagonal.x).toBeGreaterThan(0.3);
+  expect(diagonal.z).toBeLessThan(25.7);
+
+  // Releasing a key stops movement; a modal terminal blocks movement until closed.
+  await resetPlayer();
+  await hold('w', 200);
+  const released = await position();
+  await page.waitForTimeout(300);
+  const still = await position();
+  expect(Math.hypot(still.x - released.x, still.z - released.z)).toBeLessThan(0.03);
+
+  await page.evaluate(() => window.freshMart.ui.openTerminal());
+  await page.waitForTimeout(80);
+  const menuStart = await position();
+  await hold('w');
+  const menuEnd = await position();
+  expect(Math.hypot(menuEnd.x - menuStart.x, menuEnd.z - menuStart.z)).toBeLessThan(0.03);
+  await page.evaluate(() => window.freshMart.ui.closeTerminal());
+  await page.waitForTimeout(80);
+  await hold('w');
+  expect((await position()).z).toBeLessThan(26);
+
+  // A pointer-lock rejection must not pause or disable WASD.
+  await page.evaluate(() => window.freshMart.input.onLockError({ name: 'NotAllowedError' }));
+  expect(await page.evaluate(() => window.freshMart.mode)).toBe('playing');
+  await resetPlayer();
+  await hold('w');
+  expect((await position()).z).toBeLessThan(25.6);
+
+  // Window blur clears held keys and pauses; resuming restores movement.
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  await page.waitForTimeout(80);
+  expect(await page.evaluate(() => window.freshMart.mode)).toBe('paused');
+  expect(await page.evaluate(() => Object.keys(window.freshMart.input.keys).length)).toBe(0);
+  await page.evaluate(() => window.freshMart.resumeGame());
+  await page.waitForTimeout(80);
+  await resetPlayer();
+  await hold('w');
+  expect((await position()).z).toBeLessThan(25.6);
+
+  // Walking into a parked car stops at its collider instead of passing through.
+  await resetPlayer(-33, 0, -Math.PI / 2);
+  await hold('w', 900);
+  expect((await position()).x).toBeLessThan(-30.2);
+
+  // Paused frames must not advance vehicles, pedestrians or the player.
+  await page.evaluate(() => window.freshMart.pauseGame());
+  const frozen = await page.evaluate(() => {
+    const g = window.freshMart;
+    return {
+      mode: g.mode,
+      player: { x: g.player.pos.x, z: g.player.pos.z },
+      vehicles: g.cityLife.vehicles.map((v) => v.u),
+      peds: g.cityLife.peds.map((p) => [p.group.position.x, p.group.position.z])
+    };
+  });
+  await page.waitForTimeout(450);
+  const afterPause = await page.evaluate(() => {
+    const g = window.freshMart;
+    return {
+      player: { x: g.player.pos.x, z: g.player.pos.z },
+      vehicles: g.cityLife.vehicles.map((v) => v.u),
+      peds: g.cityLife.peds.map((p) => [p.group.position.x, p.group.position.z])
+    };
+  });
+  expect(frozen.mode).toBe('paused');
+  expect(afterPause.player).toEqual(frozen.player);
+  expect(afterPause.vehicles).toEqual(frozen.vehicles);
+  expect(afterPause.peds).toEqual(frozen.peds);
+});
+
+test('pedestrians and traffic keep moving while the city is active', async ({ page }) => {
+  await startLiveGame(page);
+  const sample = () =>
+    page.evaluate(() => {
+      const g = window.freshMart;
+      return {
+        peds: g.cityLife.peds.map((p) => [p.group.position.x, p.group.position.z]),
+        vehicles: g.cityLife.vehicles.map((v) => v.u)
+      };
+    });
+
+  const before = await sample();
+  await page.waitForTimeout(1800);
+  const after = await sample();
+
+  const movedPeds = before.peds.filter(([x, z], i) => {
+    const next = after.peds[i];
+    return next && Math.hypot(next[0] - x, next[1] - z) > 0.1;
+  }).length;
+  const movedVehicles = before.vehicles.filter(
+    (u, i) => after.vehicles[i] !== undefined && Math.abs(after.vehicles[i] - u) > 0.1
+  ).length;
+  expect(movedPeds, 'pedestrians should walk rather than freeze').toBeGreaterThanOrEqual(2);
+  expect(movedVehicles, 'traffic should keep moving').toBeGreaterThanOrEqual(2);
 });
 
 test('terminal renders stock, analytics and achievements tabs', async ({ page }) => {

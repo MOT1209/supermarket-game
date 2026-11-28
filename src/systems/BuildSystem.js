@@ -38,7 +38,7 @@ export default class BuildSystem {
     this.updateGhost();
     this.game.ui?.buildUI?.show?.();
     // Do this last: a failed lock pauses and hides the bar again.
-    this.game.input?.restoreLockOrPause?.();
+    this.game.input?.restoreLock?.();
   }
 
   stop() {
@@ -48,7 +48,7 @@ export default class BuildSystem {
     this.moveTarget = null;
     this.removeSelection();
     this.game.ui?.buildUI?.hide?.();
-    this.game.input?.restoreLockOrPause?.();
+    this.game.input?.restoreLock?.();
   }
 
   toggle() {

@@ -78,12 +78,22 @@ export function makeProductMesh(pid) {
     const g = model.clone(true);
     // Blender models sit on their base; procedural meshes are centred.
     g.position.y = -0.2;
+    // Hundreds of tiny shelf products do not need to cast individual shadows;
+    // the shelf frame already anchors the visual and the shadow pass is the
+    // most expensive part of the store interior.
+    g.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = false;
+        o.receiveShadow = true;
+      }
+    });
     return g;
   }
   const a = productAssets(pid);
   const g = new THREE.Group();
   const m = new THREE.Mesh(a.geo, a.mat);
-  m.castShadow = true;
+  m.castShadow = false;
+  m.receiveShadow = true;
   g.add(m);
   if (a.cap) {
     const cap = new THREE.Mesh(a.cap.geo, a.cap.mat);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloneModel } from '../utils/AssetLoader.js';
+import { mergeStaticMeshes } from '../utils/mergeStatic.js';
 import { makeCanvas } from '../utils/textures.js';
 import { disposeObject3D } from '../utils/dispose.js';
 import {
@@ -57,6 +58,35 @@ function unitBoxGeometry() {
     unitBoxGeometry.geo.userData.shared = true;
   }
   return unitBoxGeometry.geo;
+}
+
+let sharedWindowMat;
+function windowMaterial() {
+  if (!sharedWindowMat) sharedWindowMat = sharedBasic(0x3b596b);
+  return sharedWindowMat;
+}
+
+// Static markings and window bands used to be one Mesh each: hundreds of draw
+// calls for geometry that never moves. One InstancedMesh per material/geometry
+// keeps the same look in a handful of calls.
+function instancedBoxes(entries, material, geometry = unitBoxGeometry()) {
+  if (!entries.length) return null;
+  const mesh = new THREE.InstancedMesh(geometry, material, entries.length);
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const scale = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  entries.forEach((e, i) => {
+    position.set(e.x, e.y, e.z);
+    scale.set(e.sx ?? 1, e.sy ?? 1, e.sz ?? 1);
+    matrix.compose(position, rotation, scale);
+    mesh.setMatrixAt(i, matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.computeBoundingSphere();
+  return mesh;
 }
 
 function plane(w, h, mat, x, y, z) {
@@ -371,56 +401,70 @@ export default class CityWorld {
     const dashMat = sharedBasic(0xe8e2c8);
     const dashGeo = new THREE.BoxGeometry(1.8, 0.02, 0.14);
     dashGeo.userData.shared = true;
+    const dashes = [];
     for (let x = -76; x <= 76; x += 6) {
       if (CROSS_STREETS.some((s) => x > s.minX - 3 && x < s.maxX + 3)) continue;
-      const d = new THREE.Mesh(dashGeo, dashMat);
-      d.position.set(x, 0.03, MAIN_STREET.centerZ);
-      this.group.add(d);
+      dashes.push({ x, y: 0.03, z: MAIN_STREET.centerZ });
     }
+    this.group.add(instancedBoxes(dashes, dashMat, dashGeo));
     const zDashGeo = new THREE.BoxGeometry(0.14, 0.02, 1.8);
     zDashGeo.userData.shared = true;
+    const zDashes = [];
     for (const s of CROSS_STREETS) {
       const cx = (s.minX + s.maxX) / 2;
       for (let z = -36; z <= 64; z += 6) {
         if (z > MAIN_STREET.minZ - 3 && z < MAIN_STREET.maxZ + 3) continue;
-        const d = new THREE.Mesh(zDashGeo, dashMat);
-        d.position.set(cx, 0.03, z);
-        this.group.add(d);
+        zDashes.push({ x: cx, y: 0.03, z });
       }
     }
+    this.group.add(instancedBoxes(zDashes, dashMat, zDashGeo));
 
     // Zebra crossings on all four arms of every intersection. Bars run across
     // the walking direction, which is what makes them read as a crossing.
+    const crosswalkBars = [];
     for (const c of CROSSINGS) {
       const acrossX = c.maxX - c.minX;
       const acrossZ = c.maxZ - c.minZ;
       if (c.axis === 'x') {
         const count = Math.max(3, Math.floor(acrossX / 1.1));
         for (let i = 0; i < count; i++) {
-          const bar = new THREE.Mesh(unitBoxGeometry(), dashMat);
-          bar.scale.set(0.5, 0.02, acrossZ * 0.78);
-          bar.position.set(c.minX + 0.8 + i * 1.1, 0.035, (c.minZ + c.maxZ) / 2);
-          this.group.add(bar);
+          crosswalkBars.push({
+            x: c.minX + 0.8 + i * 1.1,
+            y: 0.035,
+            z: (c.minZ + c.maxZ) / 2,
+            sx: 0.5,
+            sy: 0.02,
+            sz: acrossZ * 0.78
+          });
         }
       } else {
         const count = Math.max(3, Math.floor(acrossZ / 1.1));
         for (let i = 0; i < count; i++) {
-          const bar = new THREE.Mesh(unitBoxGeometry(), dashMat);
-          bar.scale.set(acrossX * 0.78, 0.02, 0.5);
-          bar.position.set((c.minX + c.maxX) / 2, 0.035, c.minZ + 0.8 + i * 1.1);
-          this.group.add(bar);
+          crosswalkBars.push({
+            x: (c.minX + c.maxX) / 2,
+            y: 0.035,
+            z: c.minZ + 0.8 + i * 1.1,
+            sx: acrossX * 0.78,
+            sy: 0.02,
+            sz: 0.5
+          });
         }
       }
     }
+    this.group.add(instancedBoxes(crosswalkBars, dashMat));
 
     // Stop bars so drivers (and the traffic system) have a clear place to wait.
     const stopMat = sharedBasic(0xe8e2c8);
+    const stopBars = [];
     for (const it of INTERSECTIONS) {
-      this.group.add(box(0.45, 0.02, 4.4, stopMat, it.minX - 1.8, 0.034, 22.5));
-      this.group.add(box(0.45, 0.02, 4.4, stopMat, it.maxX + 1.8, 0.034, 27.5));
-      this.group.add(box(4.0, 0.02, 0.45, stopMat, it.centerX - 2, 0.034, it.minZ - 1.8));
-      this.group.add(box(4.0, 0.02, 0.45, stopMat, it.centerX + 2, 0.034, it.maxZ + 1.8));
+      stopBars.push(
+        { x: it.minX - 1.8, y: 0.034, z: 22.5, sx: 0.45, sy: 0.02, sz: 4.4 },
+        { x: it.maxX + 1.8, y: 0.034, z: 27.5, sx: 0.45, sy: 0.02, sz: 4.4 },
+        { x: it.centerX - 2, y: 0.034, z: it.minZ - 1.8, sx: 4.0, sy: 0.02, sz: 0.45 },
+        { x: it.centerX + 2, y: 0.034, z: it.maxZ + 1.8, sx: 4.0, sy: 0.02, sz: 0.45 }
+      );
     }
+    this.group.add(instancedBoxes(stopBars, stopMat));
   }
 
   buildSidewalks() {
@@ -453,11 +497,9 @@ export default class CityWorld {
     const lineGeo = new THREE.BoxGeometry(3.6, 0.02, 0.12);
     lineGeo.userData.shared = true;
     const lineX = lot.minX + 2;
-    for (let z = -6; z <= 10; z += 4) {
-      const m = new THREE.Mesh(lineGeo, lineMat);
-      m.position.set(lineX, 0.03, z);
-      this.group.add(m);
-    }
+    const lines = [];
+    for (let z = -6; z <= 10; z += 4) lines.push({ x: lineX, y: 0.03, z });
+    this.group.add(instancedBoxes(lines, lineMat, lineGeo));
     // Parking sign.
     const sign = this.makeTextPlane('P  PARKING', '#1c4f8a', 2.2, 1.1, 2.6);
     sign.position.set(lot.maxX + 1.2, 2.2, lot.maxZ - 1.8);
@@ -521,6 +563,9 @@ export default class CityWorld {
       this.assetJobs.push(
         cloneModel(p.file).then((model) => {
           if (!model) return;
+          // Building modules are static and exposed without animation hooks;
+          // bake their material groups before measuring/scaling the footprint.
+          mergeStaticMeshes(model, { vertexColors: true });
           const bounds = new THREE.Box3().setFromObject(model);
           const size = bounds.getSize(new THREE.Vector3());
           // Modular GLBs are authored once and reused at several footprints.
@@ -559,15 +604,18 @@ export default class CityWorld {
       const capMat = sharedMaterial(0x6f7a80, { roughness: 0.9 });
       g.add(box(p.w * 0.4, 1.4, p.d * 0.4, capMat, 0, p.h + 1.0, 0));
     }
-    const winMat = sharedBasic(0x3b596b);
     const rows = Math.max(1, Math.floor((p.h - 4) / 3));
+    const windows = [];
     for (let r = 0; r < rows; r++) {
       const y = 4 + r * 3;
-      g.add(box(p.w - 1.4, 0.9, 0.08, winMat, 0, y, -p.d / 2 - 0.02));
-      g.add(box(p.w - 1.4, 0.9, 0.08, winMat, 0, y, p.d / 2 + 0.02));
-      g.add(box(0.08, 0.9, p.d - 1.4, winMat, -p.w / 2 - 0.02, y, 0));
-      g.add(box(0.08, 0.9, p.d - 1.4, winMat, p.w / 2 + 0.02, y, 0));
+      windows.push(
+        { x: 0, y, z: -p.d / 2 - 0.02, sx: p.w - 1.4, sy: 0.9, sz: 0.08 },
+        { x: 0, y, z: p.d / 2 + 0.02, sx: p.w - 1.4, sy: 0.9, sz: 0.08 },
+        { x: -p.w / 2 - 0.02, y, z: 0, sx: 0.08, sy: 0.9, sz: p.d - 1.4 },
+        { x: p.w / 2 + 0.02, y, z: 0, sx: 0.08, sy: 0.9, sz: p.d - 1.4 }
+      );
     }
+    g.add(instancedBoxes(windows, windowMaterial()));
     return g;
   }
 

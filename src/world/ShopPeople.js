@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { kitMaterial, kitGeometry } from './ShopKit.js';
+import { mergeStaticMeshes } from '../utils/mergeStatic.js';
 
 // Lightweight low-poly shop staff and shoppers. Geometry and materials are
 // cached by colour, so all five shops share the same resources.
@@ -267,6 +268,21 @@ export function makeShopPerson({ role = 'customer', staff = false, palette = {} 
   };
   const legL = makeLeg(-1);
   const legR = makeLeg(1);
+
+  // The body is made of many small parts, but only the limb pivots animate.
+  // Bake the static parts (body, head, face, apron, accessories) per material
+  // finish, and the parts inside each animated limb, to cut draw calls while
+  // keeping the exact same walking/gesture rig.
+  if (head) head.userData.dynamic = true;
+  mergeStaticMeshes(rig, { direct: true, vertexColors: true });
+  for (const limb of [armL, armR, legL, legR]) {
+    mergeStaticMeshes(limb, { direct: true, vertexColors: true });
+  }
+  for (const child of [...rig.children]) {
+    if (child.isGroup && child !== armL && child !== armR && child !== legL && child !== legR) {
+      mergeStaticMeshes(child, { direct: true, vertexColors: true });
+    }
+  }
 
   return {
     root,

@@ -3,6 +3,7 @@ import { BUSINESS_LIST } from '../data/businesses.js';
 import { SHOP_ACTIVITIES } from '../data/shopActivities.js';
 import { cloneModel } from '../utils/AssetLoader.js';
 import { disposeObject3D } from '../utils/dispose.js';
+import { mergeStaticMeshes } from '../utils/mergeStatic.js';
 import {
   SHOP_MAT,
   awningMaterial,
@@ -88,6 +89,33 @@ export default class ShopWorld {
     this.buildStaff(b, shop);
     this.buildCustomers(b, shop);
     this.addColliders(b, shop);
+
+    // Shell/facade/interior props are static. Merge meshes per material inside
+    // every static group (a shop has ~300 tiny meshes, mostly sharing kit
+    // materials). Tagged groups keep their own tag while their children merge;
+    // walls, the blinking antenna, doors, staff, customers, markers and fixture
+    // slots (which receive async GLBs) stay untouched.
+    const keep = new Set(this.wallMeshes);
+    if (shop.antennaLight) keep.add(shop.antennaLight);
+    for (const marker of shop.markers) keep.add(marker);
+    const dynamic = new Set(
+      [
+        shop.door,
+        shop.staffPerson?.root,
+        ...shop.fixtures,
+        ...shop.customers.map((c) => c.root)
+      ].filter(Boolean)
+    );
+    const mergeGroup = (group) => {
+      if (!group || dynamic.has(group)) return;
+      mergeStaticMeshes(group, {
+        direct: true,
+        exclude: group === shop.group ? keep : null,
+        vertexColors: true
+      });
+      for (const child of [...group.children]) if (child.isGroup) mergeGroup(child);
+    };
+    mergeGroup(shop.group);
   }
 
   // -------------------------------------------------------------------------
@@ -709,6 +737,7 @@ export default class ShopWorld {
     );
     marker.position.set(station.x, 2.35, station.z);
     marker.castShadow = false;
+    marker.userData.dynamic = true;
     shop.group.add(marker);
     shop.markers.push(marker);
     this.addLocalCollider(
@@ -877,6 +906,7 @@ export default class ShopWorld {
     });
     staff.root.position.set(0, 0.06, b.keeper.z - b.entrance.z);
     staff.root.rotation.y = Math.PI;
+    staff.root.userData.dynamic = true;
     shop.group.add(staff.root);
     shop.staffPerson = staff;
   }
@@ -889,6 +919,7 @@ export default class ShopWorld {
       const spot = spots[(i + 1) % spots.length] || [0, 4];
       person.root.position.set(spot[0], 0.06, spot[1]);
       person.root.rotation.y = Math.PI;
+      person.root.userData.dynamic = true;
       shop.group.add(person.root);
       shop.customers.push({
         ...person,
@@ -1066,6 +1097,9 @@ export default class ShopWorld {
             o.receiveShadow = true;
           }
         });
+        // Fixture models do not animate; merge their parts before insertion so
+        // each counter/shelf is a few draw calls instead of dozens.
+        mergeStaticMeshes(model, { vertexColors: true });
         slot.add(model);
       })
       .catch((err) => console.warn(`[ShopWorld] ${file} skipped.`, err));

@@ -3,6 +3,7 @@ import {
   describeLockError,
   isEditableTarget,
   isSprinting,
+  normalizeEventKey,
   normalizeKey,
   readAxes
 } from './controls.js';
@@ -26,8 +27,6 @@ export default class Input {
     this.keys = Object.create(null);
     this.locked = document.pointerLockElement === game.renderer.domElement;
     this.lastUnlockAt = 0;
-    this.buildEscapeAt = 0;
-    this.pauseIfUnlocked = false;
     this.touch = new TouchControls(game, this);
     this.attach();
   }
@@ -58,13 +57,10 @@ export default class Input {
   }
 
   onKeyDown(e) {
-    const k = normalizeKey(e.key);
+    const k = normalizeEventKey(e);
 
     // Escape must work even while an input is focused (terminal/checkout).
     if (k === 'escape') {
-      if (this.game.mode === 'playing' && this.game.buildSystem?.enabled) {
-        this.buildEscapeAt = performance.now();
-      }
       e.preventDefault();
       this.game.onEscape();
       return;
@@ -105,7 +101,7 @@ export default class Input {
   }
 
   onKeyUp(e) {
-    delete this.keys[normalizeKey(e.key)];
+    delete this.keys[normalizeEventKey(e)];
   }
 
   onFocusLost() {
@@ -144,7 +140,6 @@ export default class Input {
     this.locked = locked;
 
     if (locked) {
-      this.pauseIfUnlocked = false;
       this.game.ui.hideLockError();
       this.game.audio.init();
       return;
@@ -153,68 +148,30 @@ export default class Input {
     this.lastUnlockAt = performance.now();
     this.clearKeys();
     if (this.game.mode !== 'playing' || !this.wantsPointerLock) return;
-
-    // Escape leaves build mode and releases the pointer lock in the same
-    // gesture. The key event may arrive just before or just after this one, so
-    // give it a beat before treating the unlock as a real focus loss.
-    if (performance.now() - this.buildEscapeAt < 500) {
-      this.restoreLockOrPause();
-      return;
-    }
-    if (this.game.buildSystem?.enabled) {
-      setTimeout(() => {
-        if (this.game.mode !== 'playing' || document.pointerLockElement) return;
-        const escaped = performance.now() - this.buildEscapeAt < 500;
-        if (!escaped) {
-          if (document.hidden || !document.hasFocus()) {
-            this.game.pauseGame();
-            return;
-          }
-          if (this.game.buildSystem?.moveTarget) this.game.buildSystem.cancel();
-          else this.game.buildSystem?.stop();
-        }
-        this.restoreLockOrPause();
-      }, 120);
-      return;
-    }
-    // Losing the mouse while playing means the player left the game window or
-    // pressed Esc. Pause explicitly so the game can never sit in a half-locked
-    // "playing" state with stale input.
-    this.game.pauseGame();
+    // Focus loss is a genuine pause (handled by blur/visibilitychange). A
+    // released mouse while the window still has focus is recoverable: keep the
+    // game playable with the keyboard and let the player click to recapture it.
+    if (document.hidden || !document.hasFocus()) return;
+    this.game.ui.showLockError(
+      'Mouse look released. Click the game to recapture it — WASD still works.'
+    );
   }
 
   onLockError(error) {
     this.locked = false;
     console.warn('[Input] Pointer lock failed:', error);
     this.game.ui.showLockError(describeLockError(error));
-    // A desktop game cannot stay in play with a free cursor. If the lock was
-    // refused, pause and let the user retry from the Resume button.
-    if (this.game.mode === 'playing' && this.wantsPointerLock) {
-      this.pauseIfUnlocked = false;
-      this.game.pauseGame();
-    }
+    // Do not pause here. A browser can refuse pointer lock during its Escape
+    // cooldown; pausing would leave keyboard movement disabled with no clear
+    // recovery. The player can click the canvas to retry mouse look.
   }
 
-  // Play must never continue with a free cursor. Try to take the mouse back;
-  // if the browser refuses (for example during its post-Esc cooldown), pause so
-  // the free cursor belongs to a deliberate menu state.
-  restoreLockOrPause() {
-    if (!this.wantsPointerLock || this.game.mode !== 'playing') return;
-    if (document.pointerLockElement === this.game.renderer.domElement) return;
-    if (this.pauseIfUnlocked) return;
-    this.pauseIfUnlocked = true;
-    if (!this.requestLock()) {
-      this.pauseIfUnlocked = false;
-      this.game.pauseGame();
-      return;
-    }
-    setTimeout(() => {
-      if (!this.pauseIfUnlocked) return;
-      this.pauseIfUnlocked = false;
-      if (this.game.mode === 'playing' && !document.pointerLockElement) {
-        this.game.pauseGame();
-      }
-    }, 600);
+  // Explicit retry from a click, Escape or the resume flow. Failure is shown
+  // non-fatally by onLockError; play continues with keyboard controls.
+  restoreLock() {
+    if (!this.wantsPointerLock || this.game.mode !== 'playing') return false;
+    if (document.pointerLockElement === this.game.renderer.domElement) return true;
+    return this.requestLock();
   }
 
   requestLock() {
