@@ -82,7 +82,7 @@ test('Escape cancels a build move, then leaves build mode, then pauses', () => {
     buildSystem: build,
     input: {
       justUnlocked: () => false,
-      restoreLockOrPause: () => calls.push('relock')
+      restoreLock: () => calls.push('relock')
     },
     pauseGame: () => calls.push('pause')
   };

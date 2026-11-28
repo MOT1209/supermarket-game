@@ -8,7 +8,8 @@ import {
   isSprinting,
   movementToWorld,
   clampPitch,
-  describeLockError
+  describeLockError,
+  normalizeEventKey
 } from '../src/core/controls.js';
 
 test('key normalization handles letters, arrows and modifiers', () => {
@@ -16,6 +17,17 @@ test('key normalization handles letters, arrows and modifiers', () => {
   assert.equal(normalizeKey('ArrowLeft'), 'arrowleft');
   assert.equal(normalizeKey('Shift'), 'shift');
   assert.equal(normalizeKey(undefined), '');
+});
+
+test('physical movement codes keep WASD working on other keyboard layouts', () => {
+  // AZERTY: the physical W position reports key "z" but code KeyW.
+  assert.equal(normalizeEventKey({ code: 'KeyW', key: 'z' }), 'w');
+  assert.equal(normalizeEventKey({ code: 'KeyA', key: 'q' }), 'a');
+  assert.equal(normalizeEventKey({ code: 'ArrowLeft', key: 'ArrowLeft' }), 'arrowleft');
+  assert.equal(normalizeEventKey({ code: 'ShiftRight', key: 'Shift' }), 'shift');
+  // Synthetic events with no code still use their logical key.
+  assert.equal(normalizeEventKey({ key: 's' }), 's');
+  assert.equal(normalizeEventKey({}), '');
 });
 
 test('editable targets are detected so typing never moves the player', () => {

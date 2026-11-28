@@ -12,6 +12,7 @@ import {
 } from '../data/city.js';
 import { makeCustomerModel } from '../entities/CustomerModel.js';
 import { cloneCharacter, cloneModel } from '../utils/AssetLoader.js';
+import { disposeObject3D } from '../utils/dispose.js';
 import { CITY_PEDESTRIAN_CHARACTERS } from '../data/customers.js';
 
 function rand(a, b) {
@@ -41,6 +42,12 @@ export default class CityLife {
     this.vehicles = [];
     this.active = true;
     this._pedTimer = 0;
+    // A* is synchronous and can take milliseconds. Keep at most one request in
+    // flight per interval so a spawn or a finished route never blocks a frame
+    // with several searches at once.
+    this._pathQueue = [];
+    this._pathCache = new Map();
+    this._pathTimer = 0;
   }
 
   // -------------------------------------------------------------------------
@@ -84,7 +91,10 @@ export default class CityLife {
       moving: false
     };
     this.peds.push(ped);
-    this.planPed(ped);
+    // Start on a cheap pavement route. The first nav search is deferred until
+    // this route ends, so booting the city never runs five A* searches before
+    // the first frame.
+    this.fallbackPath(ped);
     this.dressPed(ped);
     return ped;
   }
@@ -146,26 +156,53 @@ export default class CityLife {
     ped.anim = name;
   }
 
+  // Queue one request per walker instead of running A* inside spawn/update.
+  requestPedPath(ped) {
+    if (!ped || ped.path || ped.pathQueued) return;
+    ped.pathQueued = true;
+    ped.retryAt = 8; // never re-request while this one is waiting
+    this._pathQueue.push(ped);
+  }
+
+  pathKey(from, to) {
+    const a = this.city.nav.toCell(from.x, from.z);
+    const b = this.city.nav.toCell(to.x, to.z);
+    return `${a.cx},${a.cz}>${b.cx},${b.cz}`;
+  }
+
   // Route a walker to a random destination through the city nav grid, so it
-  // stays on pavement and only crosses where there is a marked crossing.
+  // stays on pavement and only crosses where there is a marked crossing. This
+  // is one attempt, called only by the frame-budgeted queue above.
   planPed(ped) {
     const nav = this.city.nav;
+    ped.pathQueued = false;
     const from = ped.group.position;
     if (!nav) {
       this.fallbackPath(ped);
       return false;
     }
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const candidate = this.pickSpawn();
-      const found = nav.findPath(from.x, from.z, candidate.x, candidate.z);
+    const candidate = this.pickSpawn();
+    const key = this.pathKey(from, candidate);
+    let found = this._pathCache.get(key);
+    if (found === undefined) {
+      found = nav.findPath(from.x, from.z, candidate.x, candidate.z, 15000);
       if (found && found.length > 1) {
-        ped.target = candidate;
-        ped.path = found;
-        ped.idx = 1;
-        ped.wait = 0;
-        ped.retryAt = 0;
-        return true;
+        this._pathCache.set(key, found);
+        if (this._pathCache.size > 48) {
+          this._pathCache.delete(this._pathCache.keys().next().value);
+        }
+      } else {
+        found = null;
       }
+    }
+    if (found && found.length > 1) {
+      ped.target = candidate;
+      ped.path = found;
+      ped.idx = 1;
+      ped.wait = 0;
+      ped.retryAt = 0;
+      ped.fallback = false;
+      return true;
     }
     // A* can come back empty when the kerb is pinched; walk a fixed sidewalk
     // route instead and only ask the grid again after a cooldown. Replanning
@@ -176,6 +213,7 @@ export default class CityLife {
 
   fallbackPath(ped) {
     const route = pick(PEDESTRIAN_ROUTES);
+    ped.pathQueued = false;
     const from = ped.group.position;
     const nearest = route.reduce(
       (best, point) => {
@@ -209,19 +247,6 @@ export default class CityLife {
     );
     this.city.group.add(group);
     const file = route.file;
-    if (file) {
-      cloneModel(file).then((model) => {
-        if (!model) return;
-        model.traverse((o) => {
-          if (o.isMesh) {
-            o.castShadow = true;
-            o.receiveShadow = true;
-          }
-        });
-        group.clear();
-        group.add(model);
-      });
-    }
     const stopUs = INTERSECTIONS.map((it) => {
       const line = stopLineFor(route, it);
       return route.direction > 0 ? line - route.from : route.from - line;
@@ -229,7 +254,7 @@ export default class CityLife {
     const busStopUs = (route.stops || [])
       .map((stop) => (route.direction > 0 ? stop - route.from : route.from - stop))
       .filter((u) => u > 0 && u < length);
-    this.vehicles.push({
+    const vehicle = {
       group,
       route,
       isBus,
@@ -241,19 +266,39 @@ export default class CityLife {
       serviced: new Set(),
       dwell: 0,
       color: CAR_COLORS[route.file] ?? 0x8a8f94
-    });
-    this.placeVehicle(this.vehicles[this.vehicles.length - 1]);
+    };
+    this.vehicles.push(vehicle);
+    this.placeVehicle(vehicle);
+    if (file) {
+      cloneModel(file)
+        .then((model) => {
+          // The fleet may have been rebuilt while the GLB was loading.
+          if (!model || !this.vehicles.includes(vehicle)) return;
+          model.traverse((o) => {
+            if (o.isMesh) {
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          for (const child of [...group.children]) {
+            group.remove(child);
+            disposeObject3D(child);
+          }
+          group.add(model);
+        })
+        .catch((err) => console.warn('[CityLife] Vehicle GLB skipped', route.file, err));
+    }
   }
 
-  vehicleSpeedLimit(v, time) {
+  vehicleSpeedLimit(v, phase) {
     const route = v.route;
     let limit = route.speed;
-    const phase = trafficPhase(time);
     const signal = route.axis === 'x' ? phase.ew : phase.ns;
     if (signal !== 'green') {
-      const nextStop = v.stopUs
-        .filter((u) => u > v.u - 0.6)
-        .reduce((best, u) => (u < best ? u : best), Infinity);
+      let nextStop = Infinity;
+      for (const u of v.stopUs) {
+        if (u > v.u - 0.6 && u < nextStop) nextStop = u;
+      }
       if (Number.isFinite(nextStop) && nextStop - v.u < 16) {
         // Ease to a halt instead of snapping at the line.
         limit = Math.min(limit, Math.max(0, (nextStop - v.u - 0.8) * 1.2));
@@ -284,11 +329,11 @@ export default class CityLife {
     }
   }
 
-  updateVehicle(v, dt, time) {
+  updateVehicle(v, dt, phase) {
     if (v.dwell > 0) {
       v.dwell -= dt;
     } else {
-      const limit = this.vehicleSpeedLimit(v, time);
+      const limit = this.vehicleSpeedLimit(v, phase);
       v.u += Math.min(v.route.speed, limit) * dt;
       for (const stopU of v.busStopUs) {
         if (!v.serviced.has(stopU) && Math.abs(stopU - v.u) < 1.1) {
@@ -380,8 +425,22 @@ export default class CityLife {
       this.spawnPed();
     }
 
+    this._pathTimer += dt;
+    if (this._pathQueue.length && this._pathTimer >= 0.45) {
+      this._pathTimer = 0;
+      while (this._pathQueue.length) {
+        const ped = this._pathQueue.shift();
+        if (!this.peds.includes(ped)) continue;
+        this.planPed(ped);
+        break; // at most one A* this frame
+      }
+    }
+
     this.updatePeds(dt, time);
-    for (const v of this.vehicles) this.updateVehicle(v, dt, time);
+    if (this.vehicles.length) {
+      const phase = trafficPhase(time);
+      for (const v of this.vehicles) this.updateVehicle(v, dt, phase);
+    }
   }
 
   updatePeds(dt, time) {
@@ -396,6 +455,8 @@ export default class CityLife {
         Math.hypot(pos.x - this.game.player.pos.x, pos.z - this.game.player.pos.z) > 130
       ) {
         ped.mixer?.stopAllAction();
+        ped.pathQueued = false;
+        if (this._pathQueue.length) this._pathQueue = this._pathQueue.filter((p) => p !== ped);
         this.city.group.remove(ped.group);
         this.peds.splice(i, 1);
         continue;
@@ -404,9 +465,9 @@ export default class CityLife {
       ped.retryAt = Math.max(0, (ped.retryAt || 0) - dt);
       if (ped.wait > 0) {
         ped.wait -= dt;
-        if (ped.wait <= 0 && !ped.path && ped.retryAt === 0) this.planPed(ped);
+        if (ped.wait <= 0 && !ped.path && ped.retryAt === 0) this.requestPedPath(ped);
       } else if (!ped.path && ped.retryAt === 0) {
-        this.planPed(ped);
+        this.requestPedPath(ped);
       }
 
       if (ped.path && ped.idx < ped.path.length) {
@@ -433,9 +494,12 @@ export default class CityLife {
           }
         }
       } else if (ped.path) {
+        const wasFallback = !!ped.fallback;
         ped.path = null;
         ped.wait = rand(2.5, 6);
-        ped.retryAt = 0;
+        // A failed nav search falls back to a pavement route; give that route
+        // time to breathe before asking A* again instead of ping-ponging.
+        ped.retryAt = wasFallback ? rand(3, 6) : 0;
         ped.fallback = false;
       }
 

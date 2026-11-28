@@ -7,6 +7,26 @@ export function normalizeKey(key) {
   return String(key ?? '').toLowerCase();
 }
 
+// Physical WASD positions keep movement working on non-QWERTY layouts (for
+// example AZERTY, where the key labelled W is physically KeyZ). Keyboard
+// events without a code still fall back to the logical key.
+const MOVEMENT_CODES = Object.freeze({
+  KeyW: 'w',
+  KeyA: 'a',
+  KeyS: 's',
+  KeyD: 'd',
+  ArrowUp: 'arrowup',
+  ArrowDown: 'arrowdown',
+  ArrowLeft: 'arrowleft',
+  ArrowRight: 'arrowright',
+  ShiftLeft: 'shift',
+  ShiftRight: 'shift'
+});
+
+export function normalizeEventKey(event) {
+  return MOVEMENT_CODES[event?.code] || normalizeKey(event?.key);
+}
+
 export function isEditableTarget(target) {
   if (!target) return false;
   if (target.isContentEditable) return true;
