@@ -15,6 +15,7 @@ import {
   currentSellPrice,
   margin,
   marginPct,
+  marketPrice,
   setSellPrice,
   resetSellPrice
 } from '../systems/Pricing.js';
@@ -72,9 +73,11 @@ export default class TerminalUI {
         const sp = currentSellPrice(g, pid);
         const mg = margin(g, pid);
         const pct = marginPct(g, pid);
+        const refused = g.runtime.stats.priceRejections?.[pid] || 0;
         h += `<div class="tile"><h3>${p.name}</h3>
           <div>Price: <span class="price">${money(sp)}</span></div>
           <div class="small">Cost ${money(g.state.prices[pid])} · margin <span class="${mg >= 0 ? 'down' : 'up'}">${money(mg)} (${pct}%)</span></div>
+          <div class="small">Market ${money(marketPrice(g, pid))} · ${refused} refused today</div>
           <div class="row" style="margin-top:8px">
             <button class="btn alt" data-price-down="${pid}">−$0.10</button>
             <button class="btn alt" data-price-up="${pid}">+$0.10</button>

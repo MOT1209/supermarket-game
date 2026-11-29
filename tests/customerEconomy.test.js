@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 
 import { CUSTOMER_TYPES, pickCustomerType } from '../src/data/customers.js';
 import { defaultState } from '../src/core/SaveSystem.js';
-import { marketPrice, priceAccepted } from '../src/systems/Pricing.js';
+import {
+  marketPrice,
+  priceAccepted,
+  overpricedProducts,
+  addPriceRejections
+} from '../src/systems/Pricing.js';
 import { affordableShelves, saleBreakdown } from '../src/entities/Customer.js';
 import { customerReviews } from '../src/systems/Reviews.js';
 import { rounded } from '../src/utils/math.js';
@@ -100,6 +105,31 @@ test('price-sensitive shoppers skip shelves above their tolerance', () => {
   // sends a shopper to the till with a partial basket or out of the door.
   game.state.sellPrices.eggs = rounded(marketPrice(game, 'eggs') * 2);
   assert.deepEqual(affordableShelves(game, shelves, weekly), []);
+});
+
+test('pricing feedback reports the market reference and refusals per product', () => {
+  const game = { state: defaultState() };
+  const shelf = (productId, stock = 4) => ({ productId, stock });
+  const weekly = CUSTOMER_TYPES.find((type) => type.id === 'weekly');
+  const quick = CUSTOMER_TYPES.find((type) => type.id === 'quick');
+
+  // milk is inside the quick stop's tolerance but outside the weekly shopper's;
+  // bread is above both. Empty shelves are never counted, and a second shelf
+  // of the same product must not double the refusal count.
+  game.state.sellPrices.milk = rounded(marketPrice(game, 'milk') * 1.15);
+  game.state.sellPrices.bread = rounded(marketPrice(game, 'bread') * 2);
+  const shelves = [shelf('bread'), shelf('milk'), shelf('milk'), shelf('eggs'), shelf('eggs', 0)];
+
+  assert.ok(marketPrice(game, 'milk') > 0);
+  assert.deepEqual(overpricedProducts(game, shelves, weekly), ['bread', 'milk']);
+  assert.deepEqual(overpricedProducts(game, shelves, quick), ['bread']);
+
+  // Each shopper adds one refusal per product, so the tab can show a per-day
+  // count instead of a single "overpriced" flag.
+  const stats = {};
+  addPriceRejections(stats, overpricedProducts(game, shelves, weekly));
+  addPriceRejections(stats, overpricedProducts(game, shelves, quick));
+  assert.deepEqual(stats.priceRejections, { bread: 2, milk: 1 });
 });
 
 test('tips are paid only when the preferred category is found', () => {

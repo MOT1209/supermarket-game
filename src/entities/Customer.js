@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { MAX_CUSTOMERS, CATEGORIES, PRODUCTS } from '../data/products.js';
 import { pick, rand, rounded } from '../utils/math.js';
 import { emojiTexture } from '../utils/textures.js';
-import { currentSellPrice, priceAccepted } from '../systems/Pricing.js';
+import {
+  currentSellPrice,
+  priceAccepted,
+  overpricedProducts,
+  addPriceRejections
+} from '../systems/Pricing.js';
 import { onHappyCustomer, onAngryCustomer } from '../systems/Reputation.js';
 import { cloneCharacter, loadModel } from '../utils/AssetLoader.js';
 import { refreshShelfVisual } from '../world/ShelfFactory.js';
@@ -318,6 +323,13 @@ function browseForItem(game, c) {
   };
 
   if (c.basket.length >= c.basketTarget) return goToQueue();
+
+  // Count what this shopper refuses once, so the pricing tab reports real
+  // turn-aways per product instead of a single day-wide counter.
+  if (!c.priceChecked) {
+    c.priceChecked = true;
+    addPriceRejections(stats, overpricedProducts(game, stocked, c.type));
+  }
 
   if (stocked.length === 0) {
     stats.emptyShelf = (stats.emptyShelf || 0) + 1;
