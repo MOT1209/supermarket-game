@@ -530,6 +530,132 @@ test('every neighbouring business opens its counter with working offers', async 
   }
 });
 
+test('an online order reserves stock, packs at the table and pays at pickup', async ({ page }) => {
+  test.setTimeout(120_000);
+  await startLiveGame(page);
+
+  const order = await page.evaluate(() => {
+    const g = window.freshMart;
+    g.ui.openTerminal();
+    const first = g.state.onlineOrders.available[0];
+    return first
+      ? {
+          id: first.id,
+          items: first.items,
+          stock: first.items.map((item) => ({
+            productId: item.productId,
+            qty: item.qty,
+            have: g.runtime.shelves
+              .filter((shelf) => shelf.productId === item.productId)
+              .reduce((sum, shelf) => sum + shelf.stock, 0)
+          }))
+        }
+      : null;
+  });
+  expect(order, 'the daily generator should provide an order').not.toBeNull();
+
+  await page.locator('[data-tab="online"]').click();
+  await expect(page.locator('#tabContent')).toContainText('Online Orders');
+  await page.locator('#tabContent [data-order-accept]').first().click();
+  await expect(page.locator('#tabContent')).toContainText('Active order');
+
+  const accepted = await page.evaluate((order) => {
+    const g = window.freshMart;
+    return {
+      active: g.state.onlineOrders.active?.id,
+      packed: g.state.onlineOrders.active?.packed,
+      stock: order.items.map((item) => ({
+        productId: item.productId,
+        have: g.runtime.shelves
+          .filter((shelf) => shelf.productId === item.productId)
+          .reduce((sum, shelf) => sum + shelf.stock, 0)
+      }))
+    };
+  }, order);
+  expect(accepted.active).toBe(order.id);
+  expect(accepted.packed).toBe(false);
+  for (let i = 0; i < order.items.length; i += 1) {
+    expect(accepted.stock[i].have).toBe(order.stock[i].have - order.items[i].qty);
+  }
+
+  await page.locator('#termClose').click();
+  await page.evaluate(() => {
+    const g = window.freshMart;
+    g.player.pos.set(9, 1.7, 5.6);
+    g.player.yaw = 0;
+    g.player.pitch = -0.1;
+    g.player.updateCamera(1.7);
+    g.scene.updateMatrixWorld(true);
+    g.lastTime = performance.now();
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.freshMart.state.onlineOrders.active?.packed)).toBe(true);
+
+  const cashBefore = await page.evaluate(() => window.freshMart.state.cash);
+  await page.evaluate(() => {
+    const g = window.freshMart;
+    g.player.pos.set(8, 1.7, 15);
+    g.player.yaw = 0;
+    g.player.pitch = 0;
+    g.player.updateCamera(1.7);
+    g.scene.updateMatrixWorld(true);
+    g.lastTime = performance.now();
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('e');
+  await page.waitForTimeout(100);
+
+  const completed = await page.evaluate(() => ({
+    active: window.freshMart.state.onlineOrders.active,
+    cash: window.freshMart.state.cash,
+    history: window.freshMart.state.onlineOrders.history[0]
+  }));
+  expect(completed.active).toBeNull();
+  expect(completed.history.status).toBe('completed');
+  const bonus = Math.round((completed.history.total - completed.history.reward) * 100) / 100;
+  expect(completed.cash).toBeCloseTo(cashBefore + completed.history.total, 2);
+  expect(bonus).toBeGreaterThanOrEqual(0);
+  expect(bonus).toBeLessThanOrEqual(completed.history.bonus);
+});
+
+test('an accepted online order survives saving and reloading the page', async ({ page }) => {
+  test.setTimeout(120_000);
+  await startLiveGame(page);
+
+  const order = await page.evaluate(() => {
+    const g = window.freshMart;
+    g.ui.openTerminal();
+    const first = g.state.onlineOrders.available[0];
+    return first ? { id: first.id, items: first.items, reward: first.reward } : null;
+  });
+  expect(order).not.toBeNull();
+
+  await page.locator('[data-tab="online"]').click();
+  await page.locator('#tabContent [data-order-accept]').first().click();
+  await expect(page.locator('#tabContent')).toContainText('Active order');
+  const saved = await page.evaluate(() => {
+    const g = window.freshMart;
+    g.save(true, true);
+    return { id: g.state.onlineOrders.active?.id, items: g.state.onlineOrders.active?.items };
+  });
+  expect(saved.id).toBe(order.id);
+
+  await page.reload();
+  await page.waitForFunction(() => !!window.freshMart?.state?.onlineOrders);
+  const restored = await page.evaluate(() => ({
+    id: window.freshMart.state.onlineOrders.active?.id,
+    items: window.freshMart.state.onlineOrders.active?.items,
+    reward: window.freshMart.state.onlineOrders.active?.reward,
+    history: window.freshMart.state.onlineOrders.history.length
+  }));
+  expect(restored.id).toBe(order.id);
+  expect(restored.items).toEqual(saved.items);
+  expect(restored.reward).toBe(order.reward);
+  expect(restored.history).toBe(0);
+});
+
 test('closing the day shows the report and advances to the next day', async ({ page }) => {
   await startGame(page);
   const day = await page.evaluate(() => window.freshMart.state.day);

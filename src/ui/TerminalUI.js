@@ -22,6 +22,8 @@ import {
 import { evaluateObjective } from '../systems/Objectives.js';
 import { buildAnalytics } from '../systems/Analytics.js';
 import { customerReviews, reviewAverage } from '../systems/Reviews.js';
+import { acceptOrder, cancelActiveOrder } from '../systems/OnlineOrders.js';
+import { renderOnlineTab } from './OnlineOrdersUI.js';
 import { ACHIEVEMENTS } from '../systems/Achievements.js';
 
 export default class TerminalUI {
@@ -56,6 +58,8 @@ export default class TerminalUI {
           <button class="btn" data-buy="${pid}" style="margin-top:8px">Order box (${money(rounded(price * 6))})</button></div>`;
       }
       h += '</div>';
+    } else if (tab === 'online') {
+      h = renderOnlineTab(g);
     } else if (tab === 'licenses') {
       h = '<h2>Product Licenses</h2><div class="grid">';
       for (const l of LICENSES) {
@@ -236,6 +240,21 @@ export default class TerminalUI {
         (b.onclick = () => {
           const pid = b.dataset.priceDown;
           setSellPrice(g, pid, currentSellPrice(g, pid) - 0.1);
+          this.render();
+        })
+    );
+    el.tabContent.querySelectorAll('[data-order-accept]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          acceptOrder(g, b.dataset.orderAccept);
+          this.render();
+        })
+    );
+    el.tabContent.querySelectorAll('[data-order-cancel]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          if (!confirm('Cancel this online order and return its reserved stock?')) return;
+          cancelActiveOrder(g);
           this.render();
         })
     );

@@ -6,6 +6,7 @@ import {
   STARTING_SHELVES,
   SAVE_KEY,
   SHELF_CAPACITY,
+  DAY_SECONDS,
   sellPrice,
   REPUTATION_START,
   REPUTATION_MAX
@@ -20,6 +21,10 @@ import {
 } from '../data/build.js';
 import { rounded } from '../utils/math.js';
 import { ACHIEVEMENT_IDS } from '../systems/Achievements.js';
+
+function emptyOnlineOrders() {
+  return { day: 0, nextId: 1, generated: false, available: [], active: null, history: [] };
+}
 
 const GRAPHICS_MODES = new Set(['low', 'medium', 'high']);
 const MAX_HISTORY = 60;
@@ -63,6 +68,7 @@ export function defaultState() {
       offers: { bakery: {}, cafe: {}, pharmacy: {}, clothing: {}, electronics: {} },
       activities: { bakery: 0, cafe: 0, pharmacy: 0, clothing: 0, electronics: 0 }
     },
+    onlineOrders: emptyOnlineOrders(),
     staff: { restocker: false, cashier: false },
     sensitivity: 0.0008,
     volume: 0.8,
@@ -147,6 +153,105 @@ function safeFixtures(saved, level) {
   return out;
 }
 
+const ORDER_STATUSES = new Set(['completed', 'cancelled', 'failed']);
+
+// Online order items are deduped and bounded so a hand-edited save cannot
+// create an oversized order.
+function safeOrderItems(saved) {
+  if (!Array.isArray(saved)) return [];
+  const items = new Map();
+  for (const item of saved.slice(0, 4)) {
+    const pid = item?.productId;
+    if (!PRODUCTS[pid]) continue;
+    const qty = Math.floor(safeNumber(item.qty, 0, 1, 6));
+    if (qty <= 0) continue;
+    items.set(pid, Math.min(6, (items.get(pid) || 0) + qty));
+  }
+  return [...items].map(([productId, qty]) => ({ productId, qty }));
+}
+
+function safeOrder(saved, day) {
+  if (!saved || typeof saved !== 'object') return null;
+  const items = safeOrderItems(saved.items);
+  const id = Math.floor(safeNumber(saved.id, 0, 1, 1e9));
+  if (!items.length || !id) return null;
+  return {
+    id,
+    customer:
+      typeof saved.customer === 'string' && saved.customer.trim()
+        ? saved.customer.trim().slice(0, 24)
+        : 'Customer',
+    items,
+    reward: rounded(safeNumber(saved.reward, 0, 0, 1e9)),
+    bonus: rounded(safeNumber(saved.bonus, 0, 0, 1e9)),
+    createdAt: safeNumber(saved.createdAt, 0, 0, DAY_SECONDS),
+    deadline: safeNumber(saved.deadline, DAY_SECONDS, 0, DAY_SECONDS),
+    day: Math.floor(safeNumber(saved.day, day, 1, 100000))
+  };
+}
+
+function safeOnlineOrders(saved) {
+  if (!saved || typeof saved !== 'object') return emptyOnlineOrders();
+
+  const day = Math.floor(safeNumber(saved.day, 0, 0, 100000));
+  const available = [];
+  const ids = new Set();
+  if (Array.isArray(saved.available)) {
+    for (const entry of saved.available.slice(0, 3)) {
+      const order = safeOrder(entry, day);
+      if (!order || ids.has(order.id)) continue;
+      ids.add(order.id);
+      available.push(order);
+    }
+  }
+
+  const activeOrder = safeOrder(saved.active, day);
+  let active = null;
+  if (activeOrder) {
+    active = {
+      ...activeOrder,
+      packed: !!saved.active.packed,
+      acceptedAt: safeNumber(saved.active.acceptedAt, 0, 0, DAY_SECONDS),
+      packedAt: safeNumber(saved.active.packedAt, 0, 0, DAY_SECONDS)
+    };
+  }
+
+  const history = [];
+  if (Array.isArray(saved.history)) {
+    for (const entry of saved.history.slice(0, 12)) {
+      const order = safeOrder(entry, day);
+      if (!order || !ORDER_STATUSES.has(entry?.status)) continue;
+      history.push({
+        ...order,
+        status: entry.status,
+        total: rounded(safeNumber(entry.total, 0, 0, 1e9)),
+        reason:
+          typeof entry.reason === 'string' && entry.reason.trim()
+            ? entry.reason.trim().slice(0, 24)
+            : null,
+        completedAt: safeNumber(entry.completedAt, 0, 0, DAY_SECONDS)
+      });
+    }
+  }
+
+  // Keep IDs unique even if a hand-edited save repeats one.
+  const activeId = active?.id;
+  const filtered = activeId ? available.filter((order) => order.id !== activeId) : available;
+  let nextId = Math.floor(safeNumber(saved.nextId, 1, 1, 1e9));
+  for (const id of [activeId, ...filtered.map((order) => order.id), ...history.map((h) => h.id)]) {
+    if (Number.isFinite(id)) nextId = Math.max(nextId, id + 1);
+  }
+
+  return {
+    day,
+    nextId,
+    generated: !!saved.generated || filtered.length > 0,
+    available: filtered,
+    active,
+    history
+  };
+}
+
 function safeBusinesses(saved, day) {
   const root = saved && typeof saved === 'object' ? saved : {};
   const savedOffers = root.offers && typeof root.offers === 'object' ? root.offers : {};
@@ -218,6 +323,7 @@ export function migrate(data) {
   };
   m.fixtures = safeFixtures(data.fixtures, m.level);
   m.businesses = safeBusinesses(data.businesses, m.day);
+  m.onlineOrders = safeOnlineOrders(data.onlineOrders);
 
   const usedSpots = new Set();
   m.shelves = [];
