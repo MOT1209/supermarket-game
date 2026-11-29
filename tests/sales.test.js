@@ -45,27 +45,17 @@ test('order suggestions cover recent demand within the available shelf space', (
   const state = { shelves: [{ productId: 'milk', stock: 4, capacity: 24 }] };
   const report = { products: { milk: { avgUnits: 6 } } };
 
-  const first = orderSuggestion(state, 'milk', report);
-  assert.deepEqual(first, {
-    stock: 4,
-    capacity: 24,
-    dailyUnits: 6,
-    targetUnits: 9,
-    missing: 5,
-    boxes: 1
-  });
+  // 1.5 days of demand is 9 units, so 5 are missing and one box covers it.
+  assert.deepEqual(orderSuggestion(state, 'milk', report), { stock: 4, capacity: 24, boxes: 1 });
 
   state.shelves[0].stock = 0;
   state.shelves[0].capacity = 12;
   report.products.milk.avgUnits = 12;
-  const capped = orderSuggestion(state, 'milk', report);
-  assert.equal(capped.targetUnits, 12); // 1.5 days would be 18, capped by capacity
-  assert.equal(capped.boxes, 2);
+  // 18 units of demand is capped at the 12 units of shelf space.
+  assert.deepEqual(orderSuggestion(state, 'milk', report), { stock: 0, capacity: 12, boxes: 2 });
 
   state.shelves = [];
-  const noShelf = orderSuggestion(state, 'milk', report);
-  assert.equal(noShelf.capacity, 0);
-  assert.equal(noShelf.boxes, 0);
+  assert.deepEqual(orderSuggestion(state, 'milk', report), { stock: 0, capacity: 0, boxes: 0 });
 });
 
 test('migrate keeps valid product sales and defaults rows from older saves', () => {

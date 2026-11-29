@@ -2,6 +2,7 @@ import { DAY_SECONDS, PRODUCTS } from '../data/products.js';
 import { money, rounded } from '../utils/math.js';
 import { currentSellPrice } from './Pricing.js';
 import { createBox } from './DeliverySystem.js';
+import { recordBasketSale } from './Sales.js';
 
 const MAX_AVAILABLE_ORDERS = 3;
 const MAX_ORDER_HISTORY = 10;
@@ -292,6 +293,10 @@ export function completeActiveOrder(game) {
   game.state.cash = rounded(game.state.cash + total);
   game.state.lifetimeRevenue = rounded(game.state.lifetimeRevenue + total);
   game.runtime.stats.revenue = rounded((game.runtime.stats.revenue || 0) + total);
+  recordBasketSale(
+    game,
+    order.items.flatMap((item) => Array.from({ length: whole(item.qty) }, () => item.productId))
+  );
   addHistory(game, order, 'completed', total);
   orders.active = null;
   refreshOrderVisuals(game);

@@ -21,6 +21,7 @@ import {
 } from '../data/build.js';
 import { rounded } from '../utils/math.js';
 import { ACHIEVEMENT_IDS } from '../systems/Achievements.js';
+import { snapshotSales } from '../systems/Sales.js';
 
 function emptyOnlineOrders() {
   return { day: 0, nextId: 1, generated: false, available: [], active: null, history: [] };
@@ -98,21 +99,6 @@ function safeMap(saved, base, min, max) {
   return result;
 }
 
-// Per-product sales are additive history fields; saves written before they
-// existed simply load with an empty map.
-function safeProductSales(saved) {
-  const out = {};
-  if (!saved || typeof saved !== 'object') return out;
-  for (const pid of Object.keys(PRODUCTS)) {
-    const row = saved[pid];
-    if (!row || typeof row !== 'object') continue;
-    const units = Math.floor(safeNumber(row.units, 0, 0, 1e9));
-    const revenue = rounded(safeNumber(row.revenue, 0, 0, 1e15));
-    if (units > 0 || revenue > 0) out[pid] = { units, revenue };
-  }
-  return out;
-}
-
 // Daily analytics rows: keep only structurally valid entries, newest last.
 // Tips and the review counters must survive a reload, otherwise the analytics
 // totals shrink and generated reviews change after the save is loaded.
@@ -134,7 +120,7 @@ function safeHistory(saved) {
         queueWalkouts: Math.floor(safeNumber(r.queueWalkouts, 0, 0, 1e9)),
         emptyShelf: Math.floor(safeNumber(r.emptyShelf, 0, 0, 1e9)),
         overpriced: Math.floor(safeNumber(r.overpriced, 0, 0, 1e9)),
-        sales: safeProductSales(r.sales)
+        sales: snapshotSales(r.sales)
       };
       if (Number.isFinite(r.net)) row.net = rounded(safeNumber(r.net, 0, -1e15, 1e15));
       if (Number.isFinite(r.wages)) row.wages = safeNumber(r.wages, 0, 0, 1e12);

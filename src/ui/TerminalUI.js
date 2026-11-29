@@ -21,7 +21,7 @@ import {
 } from '../systems/Pricing.js';
 import { evaluateObjective } from '../systems/Objectives.js';
 import { buildAnalytics } from '../systems/Analytics.js';
-import { BOX_UNITS, buildSalesReport, orderSuggestion } from '../systems/Sales.js';
+import { buildSalesReport, orderSuggestion } from '../systems/Sales.js';
 import { customerReviews, reviewAverage } from '../systems/Reviews.js';
 import { acceptOrder, cancelActiveOrder } from '../systems/OnlineOrders.js';
 import { renderOnlineTab } from './OnlineOrdersUI.js';
@@ -56,19 +56,13 @@ export default class TerminalUI {
         const arrow = tr > 0 ? '▲' : tr < 0 ? '▼' : '—';
         const sold = sales.products[pid];
         const order = orderSuggestion(g.state, pid, sales);
-        const soldLine =
-          sold.units || sold.todayUnits
-            ? `<div class="small">Sold today: ${sold.todayUnits} units · ${money(sold.todayRevenue)}</div>
-              <div class="small">Last ${sales.days} day${sales.days === 1 ? '' : 's'}: ${sold.units} units · ${money(sold.revenue)} (${sold.avgUnits.toFixed(1)}/day)</div>`
-            : '<div class="small">No sales recorded yet</div>';
-        const boxWord = order.boxes === 1 ? 'box' : 'boxes';
-        let hint;
+        const soldLine = sold.units
+          ? `<div class="small">Sold today ${sold.todayUnits} · last ${sales.days}d ${sold.units} units · ${money(sold.revenue)} (${sold.avgUnits.toFixed(1)}/day)</div>`
+          : '<div class="small">No sales recorded yet</div>';
+        let hint = `Stock ${order.stock}/${order.capacity} · no order needed`;
         if (!order.capacity) hint = 'No shelf — add one in Build';
-        else if (order.boxes > 0)
-          hint = `<b class="down">Suggested: ${order.boxes} ${boxWord}</b> (~${order.boxes * BOX_UNITS} units) · stock ${order.stock}/${order.capacity}`;
-        else if (!order.dailyUnits)
-          hint = `Stock ${order.stock}/${order.capacity} · no sales history yet`;
-        else hint = `Stock ${order.stock}/${order.capacity} · no order needed`;
+        else if (order.boxes)
+          hint = `<b class="down">Suggested ${order.boxes} box${order.boxes === 1 ? '' : 'es'}</b> · stock ${order.stock}/${order.capacity}`;
         h += `<div class="tile"><h3>${p.name}</h3><div>Wholesale: <span class="price">${money(price)}</span> <span class="${cls}">${arrow}</span></div>
           <div class="small">Sells for ${money(currentSellPrice(g, pid))} (margin ${money(margin(g, pid))})</div>
           ${soldLine}
