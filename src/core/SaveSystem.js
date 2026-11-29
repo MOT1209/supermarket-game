@@ -93,6 +93,8 @@ function safeMap(saved, base, min, max) {
 }
 
 // Daily analytics rows: keep only structurally valid entries, newest last.
+// Tips and the review counters must survive a reload, otherwise the analytics
+// totals shrink and generated reviews change after the save is loaded.
 function safeHistory(saved) {
   if (!Array.isArray(saved)) return [];
   return saved
@@ -102,10 +104,15 @@ function safeHistory(saved) {
       const row = {
         day: Math.floor(r.day),
         revenue: safeNumber(r.revenue, 0, 0, 1e15),
+        tips: rounded(safeNumber(r.tips, 0, 0, 1e15)),
         stockCost: safeNumber(r.stockCost, 0, 0, 1e15),
         recycle: safeNumber(r.recycle, 0, 0, 1e9),
         happy: Math.floor(safeNumber(r.happy, 0, 0, 1e9)),
-        angry: Math.floor(safeNumber(r.angry, 0, 0, 1e9))
+        angry: Math.floor(safeNumber(r.angry, 0, 0, 1e9)),
+        walkouts: Math.floor(safeNumber(r.walkouts, 0, 0, 1e9)),
+        queueWalkouts: Math.floor(safeNumber(r.queueWalkouts, 0, 0, 1e9)),
+        emptyShelf: Math.floor(safeNumber(r.emptyShelf, 0, 0, 1e9)),
+        overpriced: Math.floor(safeNumber(r.overpriced, 0, 0, 1e9))
       };
       if (Number.isFinite(r.net)) row.net = rounded(safeNumber(r.net, 0, -1e15, 1e15));
       if (Number.isFinite(r.wages)) row.wages = safeNumber(r.wages, 0, 0, 1e12);
