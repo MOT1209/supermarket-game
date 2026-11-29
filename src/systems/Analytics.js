@@ -1,7 +1,9 @@
 import { RECYCLE_BONUS } from '../data/products.js';
 import { rounded } from '../utils/math.js';
+import { reviewAverage } from './Reviews.js';
 
 const sum = (rows, key) => rows.reduce((n, r) => n + (Number(r?.[key]) || 0), 0);
+const count = (value) => Math.max(0, Math.floor(Number(value) || 0));
 
 // A completed day is persisted in state.history. During play we add a
 // provisional row from runtime.stats so the dashboard reflects today so far.
@@ -9,10 +11,15 @@ export function dayRecord(state, stats, extra = {}) {
   return {
     day: state.day,
     revenue: rounded(stats.revenue || 0),
+    tips: rounded(stats.tips || 0),
     stockCost: rounded(stats.stockCost || 0),
     recycle: rounded(stats.recycle || 0),
-    happy: stats.happy || 0,
-    angry: stats.angry || 0,
+    happy: count(stats.happy),
+    angry: count(stats.angry),
+    walkouts: count(stats.walkouts),
+    queueWalkouts: count(stats.queueWalkouts),
+    emptyShelf: count(stats.emptyShelf),
+    overpriced: count(stats.overpriced),
     ...extra
   };
 }
@@ -25,10 +32,18 @@ export function buildAnalytics(state, stats = null, extra = {}) {
   const best = rows
     .filter((r) => Number.isFinite(r?.net))
     .reduce((top, r) => (!top || r.net > top.net ? r : top), null);
+  const reviewAverages = history.map((r) => reviewAverage(r));
+  const reviewDays = reviewAverages.length;
+  const avgStars = reviewDays
+    ? Math.round((reviewAverages.reduce((sum, stars) => sum + stars, 0) / reviewDays) * 10) / 10
+    : 0;
 
   return {
     days: rows.length,
     revenue: rounded(sum(rows, 'revenue')),
+    tips: rounded(sum(rows, 'tips')),
+    avgStars,
+    reviewDays,
     stockCost: rounded(sum(rows, 'stockCost')),
     recycle: rounded(sum(rows, 'recycle')),
     happy: sum(rows, 'happy'),

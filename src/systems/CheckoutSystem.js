@@ -1,6 +1,6 @@
 import { DENOMS, PRODUCTS } from '../data/products.js';
 import { money, rounded } from '../utils/math.js';
-import { basketTotal, showEmoji, reindexQueue } from '../entities/Customer.js';
+import { saleBreakdown, showEmoji, reindexQueue } from '../entities/Customer.js';
 import { currentSellPrice } from './Pricing.js';
 import { onHappyCustomer, onAngryCustomer } from './Reputation.js';
 import { pickBill, changeDue, isExactChange, isExactCardAmount } from './checkoutMath.js';
@@ -15,13 +15,18 @@ export default class CheckoutSystem {
     game.runtime.checkoutCustomer = c;
     game.setMode('modal');
     game.input.exitLock();
-    const total = basketTotal(game, c);
+    const { subtotal, tip, total } = saleBreakdown(game, c);
+    const label = c.type?.label || 'Customer';
     const list = c.basket
       .map((pid) => `<li>${PRODUCTS[pid].name} — ${money(currentSellPrice(game, pid))}</li>`)
       .join('');
     const byCard = Math.random() < 0.5;
-    let html = `<p>Customer basket:</p><ul style="margin-left:20px;line-height:1.7">${list || '<li>(nothing)</li>'}</ul>
+    let html = `<p>${label} basket:</p><ul style="margin-left:20px;line-height:1.7">${list || '<li>(nothing)</li>'}</ul>
       <div class="stat"><span>Total due</span><b>${money(total)}</b></div>`;
+
+    if (tip > 0) {
+      html += `<p class="small">Basket ${money(subtotal)} + ${money(tip)} tip — they found their favourite aisle.</p>`;
+    }
 
     if (byCard) {
       html += `<h2>💳 Card Payment</h2><p>Enter the exact total amount to charge the card.</p>
@@ -80,9 +85,11 @@ export default class CheckoutSystem {
     game.runtime.checkoutCustomer = null;
     game.startPlaying();
     if (ok) {
+      const { tip } = saleBreakdown(game, c);
       game.state.cash = rounded(game.state.cash + total);
       game.state.lifetimeRevenue = rounded(game.state.lifetimeRevenue + total);
       game.runtime.stats.revenue += total;
+      game.runtime.stats.tips = rounded((game.runtime.stats.tips || 0) + tip);
       game.runtime.stats.happy++;
       onHappyCustomer(game);
       game.audio.play('success');

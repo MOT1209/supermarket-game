@@ -37,6 +37,7 @@ import { spawnRate } from '../systems/Reputation.js';
 import { evaluateObjective } from '../systems/Objectives.js';
 import { dayRecord } from '../systems/Analytics.js';
 import { checkAchievements } from '../systems/Achievements.js';
+import { customerReviews } from '../systems/Reviews.js';
 import { WebGLGuard, WEBGL_LOST } from './WebGLGuard.js';
 import BuildSystem from '../systems/BuildSystem.js';
 import BusinessSystem from '../systems/BusinessSystem.js';
@@ -81,7 +82,20 @@ export default class Game {
     this.state = loadGame() || defaultState();
     this.runtime = {
       elapsed: this.state.clock || 0,
-      stats: { revenue: 0, stockCost: 0, happy: 0, angry: 0, recycle: 0, buildCost: 0 },
+      stats: {
+        revenue: 0,
+        tips: 0,
+        stockCost: 0,
+        happy: 0,
+        angry: 0,
+        recycle: 0,
+        buildCost: 0,
+        overpriced: 0,
+        walkouts: 0,
+        queueWalkouts: 0,
+        emptyShelf: 0,
+        priceRejections: {}
+      },
       shelves: [],
       fixtures: [],
       boxes: [],
@@ -413,6 +427,7 @@ export default class Game {
     this.state.cash = rounded(this.state.cash - wage - upkeep + bonus);
     const net = rounded(st.revenue + st.recycle + bonus - st.stockCost - wage - upkeep);
     const record = dayRecord(this.state, st, { net });
+    const reviews = customerReviews(record);
     if (!Array.isArray(this.state.history)) this.state.history = [];
     this.state.history.push(record);
     if (this.state.history.length > 60)
@@ -433,6 +448,8 @@ export default class Game {
       happy: st.happy,
       angry: st.angry,
       cash: this.state.cash,
+      tips: st.tips || 0,
+      reviews,
       achievements: earned
     });
     this.save(false, true);
@@ -443,7 +460,20 @@ export default class Game {
     this.state.day++;
     this.runtime.elapsed = 0;
     this.state.clock = 0;
-    this.runtime.stats = { revenue: 0, stockCost: 0, happy: 0, angry: 0, recycle: 0, buildCost: 0 };
+    this.runtime.stats = {
+      revenue: 0,
+      tips: 0,
+      stockCost: 0,
+      happy: 0,
+      angry: 0,
+      recycle: 0,
+      buildCost: 0,
+      overpriced: 0,
+      walkouts: 0,
+      queueWalkouts: 0,
+      emptyShelf: 0,
+      priceRejections: {}
+    };
     clearCustomers(this);
     resetStaffTimers();
     fluctuatePrices(this);

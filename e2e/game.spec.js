@@ -351,6 +351,83 @@ test('cash and card checkout pay the correct total and reject wrong amounts', as
   expect(card.state).toBe('happy');
 });
 
+test('a spawned shopper pays a tip that appears in the daily report', async ({ page }) => {
+  test.setTimeout(120_000);
+  await startLiveGame(page);
+
+  // Force a real customer through the normal spawn path instead of building a
+  // bare checkout stub. A zero random makes the spawn roll deterministic; the
+  // GLB still loads asynchronously.
+  await page.evaluate(() => {
+    const g = window.freshMart;
+    g.state.reputation = 5;
+    const random = Math.random;
+    Math.random = () => 0;
+    g.updateClock(0.05);
+    Math.random = random;
+  });
+  await page.waitForFunction(() => window.freshMart.runtime.customers.length > 0, null, {
+    timeout: 30_000
+  });
+
+  const result = await page.evaluate(() => {
+    const g = window.freshMart;
+    const customer = g.runtime.customers[0];
+    customer.basket = ['milk', 'bread'];
+    customer.prefFound = true;
+    customer.state = 'wait';
+    customer.queueIndex = 0;
+    customer.timer = 0;
+    customer.patience = 999;
+
+    const before = g.state.cash;
+    const random = Math.random;
+    Math.random = () => 0.1; // card payment
+    g.checkout.open(customer);
+    Math.random = random;
+
+    const subtotal =
+      Math.round(
+        customer.basket.reduce((sum, pid) => sum + (g.state.sellPrices[pid] ?? 0), 0) * 100
+      ) / 100;
+    const body = document.querySelector('#checkoutBody');
+    const total = Number(body.querySelector('.stat b').textContent.replace('$', ''));
+    const checkoutText = body.textContent;
+    body.querySelector('#cardInput').value = total.toFixed(2);
+    body.querySelector('#confirmCard').click();
+
+    const tips = g.runtime.stats.tips;
+    const after = g.state.cash;
+    g.closeStore();
+
+    return {
+      before,
+      after,
+      subtotal,
+      total,
+      tips,
+      expectedTip: Math.round(subtotal * customer.type.tipRate * 100) / 100,
+      typeLabel: customer.type.label,
+      customerState: customer.state,
+      checkoutText,
+      summary: document.querySelector('#summaryBody').textContent,
+      reviews: document.querySelectorAll('#summaryBody .review').length,
+      reviewStars: document.querySelectorAll('#summaryBody .review-stars').length
+    };
+  });
+
+  expect(result.typeLabel.length).toBeGreaterThan(2);
+  expect(result.customerState).toBe('happy');
+  expect(result.checkoutText).toMatch(/tip/i);
+  expect(result.tips).toBeCloseTo(result.expectedTip, 2);
+  expect(result.total).toBeCloseTo(result.subtotal + result.expectedTip, 2);
+  expect(result.after).toBeCloseTo(result.before + result.total, 2);
+  expect(result.summary).toContain('Customer Tips');
+  expect(result.summary).toContain('Customer reviews');
+  expect(result.reviews).toBeGreaterThan(0);
+  expect(result.reviewStars).toBe(result.reviews);
+});
+
 test('placing a shelf survives saving and reloading the page', async ({ page }) => {
   await startGame(page);
 

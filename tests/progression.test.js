@@ -39,12 +39,27 @@ test('analytics aggregates completed days with the current day', () => {
   assert.equal(a.last7.length, 3);
 });
 
+test('analytics shows tips and the average review stars of saved days', () => {
+  const s = defaultState();
+  s.history = [
+    { day: 1, happy: 10, angry: 0, tips: 2, net: 100 },
+    { day: 2, happy: 2, angry: 3, walkouts: 2, net: -20 }
+  ];
+  const a = buildAnalytics(s, { happy: 0, angry: 0 });
+  assert.equal(a.tips, 2);
+  assert.equal(a.reviewDays, 2);
+  // Day 1 closes with 5★ + 5★; day 2 with 2★ + the 3★ stopgap.
+  assert.equal(a.avgStars, 3.8);
+});
+
 test('analytics is safe with no history and no current stats', () => {
   const a = buildAnalytics(defaultState());
   assert.equal(a.days, 0);
   assert.equal(a.revenue, 0);
   assert.equal(a.avgNet, 0);
   assert.equal(a.bestDay, null);
+  assert.equal(a.avgStars, 0);
+  assert.equal(a.reviewDays, 0);
   assert.deepEqual(a.last7, []);
 });
 
