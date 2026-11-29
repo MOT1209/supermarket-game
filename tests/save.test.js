@@ -66,7 +66,7 @@ test('migrate keeps only the two player models and three camera views', () => {
   assert.equal(fixed.viewMode, 'first');
 });
 
-test('save and load keep tips and the counters behind customer reviews', () => {
+test('save and load keep tips, review counters and product sales', () => {
   const store = new Map();
   const original = globalThis.localStorage;
   globalThis.localStorage = {
@@ -90,6 +90,7 @@ test('save and load keep tips and the counters behind customer reviews', () => {
       queueWalkouts: 1,
       emptyShelf: 1,
       overpriced: 3,
+      sales: { milk: { units: 2, revenue: 6 } },
       net: 120
     };
     state.history = [row];
@@ -103,6 +104,7 @@ test('save and load keep tips and the counters behind customer reviews', () => {
     assert.equal(saved.queueWalkouts, 1);
     assert.equal(saved.emptyShelf, 1);
     assert.equal(saved.overpriced, 3);
+    assert.deepEqual(saved.sales, { milk: { units: 2, revenue: 6 } });
     // Same counters, same stars and texts: the review history survives reload.
     assert.deepEqual(customerReviews(saved), customerReviews(row));
   } finally {
