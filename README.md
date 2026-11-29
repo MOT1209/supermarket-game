@@ -117,7 +117,7 @@ e2e/
   workflows/ci.yml        lint, format, unit, build and E2E checks
 ```
 
-`npm test` runs all 96 unit tests with zero test dependencies (`node --test`). `npm run test:e2e` runs ten Playwright journeys against a production build.
+`npm test` runs all 97 unit tests with zero test dependencies (`node --test`). `npm run test:e2e` runs ten Playwright journeys against a production build.
 
 ---
 
@@ -235,4 +235,4 @@ e2e/
   workflows/ci.yml        فحوصات lint والتنسيق والوحدة والبناء وE2E
 ```
 
-يشغّل `npm test` جميع اختبارات الوحدة البالغ عددها 96 دون أي تبعيات اختبار (`node --test`). ويشغّل `npm run test:e2e` عشر رحلات Playwright ضد بناء الإنتاج.
+يشغّل `npm test` جميع اختبارات الوحدة البالغ عددها 97 دون أي تبعيات اختبار (`node --test`). ويشغّل `npm run test:e2e` عشر رحلات Playwright ضد بناء الإنتاج.

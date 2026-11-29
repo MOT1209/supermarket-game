@@ -21,6 +21,7 @@ import {
 } from '../systems/Pricing.js';
 import { evaluateObjective } from '../systems/Objectives.js';
 import { buildAnalytics } from '../systems/Analytics.js';
+import { customerReviews, reviewAverage } from '../systems/Reviews.js';
 import { ACHIEVEMENTS } from '../systems/Achievements.js';
 
 export default class TerminalUI {
@@ -142,10 +143,27 @@ export default class TerminalUI {
         })
         .join('');
       const happyPct = a.happy + a.angry ? Math.round((a.happy / (a.happy + a.angry)) * 100) : 0;
+      const starRow = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+      const recentReviews = (Array.isArray(g.state.history) ? g.state.history : [])
+        .slice(-5)
+        .reverse()
+        .map((r) => {
+          const stars = starRow(Math.round(reviewAverage(r)));
+          const items = customerReviews(r)
+            .map(
+              (rev) =>
+                `<div class="review"><div class="review-stars">${starRow(rev.stars)}</div><div class="review-text">“${rev.text}”<span class="review-author">— ${rev.author}</span></div></div>`
+            )
+            .join('');
+          return `<div style="margin-top:10px"><div class="small">Day ${r.day} <span class="review-stars">${stars}</span></div>${items}</div>`;
+        })
+        .join('');
       h = `<h2>Store Analytics</h2><p class="small">Completed days plus today so far. Last 60 days are saved.</p>
         <div class="grid">
           <div class="tile"><h3>📅 Days played</h3><div class="price">${a.days}</div></div>
           <div class="tile"><h3>💰 Total revenue</h3><div class="price">${money(a.revenue)}</div></div>
+          <div class="tile"><h3>💝 Customer tips</h3><div class="price">${money(a.tips)}</div></div>
+          <div class="tile"><h3>⭐ Avg reviews</h3><div class="price">${a.reviewDays ? a.avgStars.toFixed(1) : '—'}</div><div class="small">${a.reviewDays} closed days</div></div>
           <div class="tile"><h3>📦 Stock costs</h3><div class="price">${money(a.stockCost)}</div></div>
           <div class="tile"><h3>📈 Avg net / day</h3><div class="price">${money(a.avgNet)}</div></div>
           <div class="tile"><h3>🏆 Best day</h3><div class="price">${a.bestDay ? `Day ${a.bestDay.day} · ${money(a.bestDay.net)}` : '—'}</div></div>
@@ -153,7 +171,8 @@ export default class TerminalUI {
           <div class="tile"><h3>😊 Happy customers</h3><div class="price">${a.happy}</div></div>
           <div class="tile"><h3>👍 Satisfaction</h3><div class="price">${happyPct}%</div><div class="small">${a.angry} angry customers</div></div>
         </div>
-        <h2>Net profit — last 7 days</h2>${bars || '<p class="small">Close your first day to see a chart.</p>'}`;
+        <h2>Net profit — last 7 days</h2>${bars || '<p class="small">Close your first day to see a chart.</p>'}
+        <h2>Recent customer reviews</h2>${recentReviews || '<p class="small">Close a day to collect reviews.</p>'}`;
     } else if (tab === 'achievements') {
       const owned = Array.isArray(g.state.achievements) ? g.state.achievements : [];
       h = `<h2>Achievements <span class="small">${owned.length} / ${ACHIEVEMENTS.length} unlocked</span></h2><div class="grid">`;

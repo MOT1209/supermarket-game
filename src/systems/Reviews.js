@@ -63,3 +63,10 @@ export function customerReviews(record = {}) {
 
   return reviews.slice(0, MAX_REVIEWS);
 }
+
+// Average stars for one saved day. Reviews are deterministic, so analytics can
+// rebuild them from a history record without storing them in the save file.
+export function reviewAverage(record) {
+  const reviews = customerReviews(record);
+  return reviews.reduce((sum, review) => sum + review.stars, 0) / reviews.length;
+}
