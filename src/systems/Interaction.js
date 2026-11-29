@@ -5,6 +5,12 @@ import { shelfPrompt, refreshShelfVisual } from '../world/ShelfFactory.js';
 import { convertToTrash, removeBox, updateBoxLabel } from './DeliverySystem.js';
 import { waitingCustomer } from '../entities/Customer.js';
 import { BUSINESSES } from '../data/businesses.js';
+import {
+  completeActiveOrder,
+  orderPackingPrompt,
+  orderPickupPrompt,
+  packActiveOrder
+} from './OnlineOrders.js';
 
 const raycaster = new THREE.Raycaster();
 const dir = new THREE.Vector3();
@@ -52,6 +58,16 @@ export function interact(game) {
     const c = waitingCustomer(game);
     if (c) game.checkout.open(c);
     else game.ui.toast('No customer waiting');
+    return;
+  }
+
+  if (it.type === 'orderPacking') {
+    packActiveOrder(game);
+    return;
+  }
+
+  if (it.type === 'orderPickup') {
+    completeActiveOrder(game);
     return;
   }
 
@@ -164,6 +180,10 @@ export function updatePrompt(game, o) {
   } else if (o.userData.interact.type === 'shopGame') {
     const left = game.shopActivities?.remaining?.(bid);
     if (Number.isFinite(left)) txt = `${txt} — ${left} shift${left === 1 ? '' : 's'} left`;
+  } else if (o.userData.interact.type === 'orderPacking') {
+    txt = orderPackingPrompt(game);
+  } else if (o.userData.interact.type === 'orderPickup') {
+    txt = orderPickupPrompt(game);
   } else if (o.userData.interact.type === 'shelf') {
     const sh = game.runtime.shelves.find((s) => s.group === o);
     if (sh) txt = shelfPrompt(sh);

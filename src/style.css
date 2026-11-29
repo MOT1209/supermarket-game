@@ -515,6 +515,14 @@ input[type='range'] {
   font-size: 12px;
   opacity: 0.8;
 }
+.order-items {
+  margin: 8px 0 8px 18px;
+  line-height: 1.65;
+  font-size: 13px;
+}
+.order-items li {
+  margin: 2px 0;
+}
 .badge {
   display: inline-block;
   background: #2b7a3d;

@@ -43,6 +43,7 @@ import BuildSystem from '../systems/BuildSystem.js';
 import BusinessSystem from '../systems/BusinessSystem.js';
 import ShopActivities from '../systems/ShopActivities.js';
 import { createFixtureMesh } from '../world/FixtureFactory.js';
+import { closeOnlineDay, ensureOnlineDay, updateOnlineOrders } from '../systems/OnlineOrders.js';
 
 export default class Game {
   constructor(webglGuard = new WebGLGuard()) {
@@ -224,6 +225,7 @@ export default class Game {
     // first arrivals do not hitch on a cold GLB download.
     setTimeout(() => warmCustomerModels(), 1500);
     this.world.rebuildColliders();
+    ensureOnlineDay(this);
     spawnDelivery(this);
     this.lastAutosave = performance.now();
     document.getElementById('loading').style.display = 'none';
@@ -270,6 +272,7 @@ export default class Game {
 
     this.player.update(dt);
     this.updateClock(dt);
+    updateOnlineOrders(this);
     updateCustomers(this, dt);
     updateStaff(this, dt);
     this.interactTimer -= dt;
@@ -392,6 +395,12 @@ export default class Game {
     });
   }
 
+  // Online orders reserve stock directly, so refresh only the affected shelf
+  // meshes instead of rebuilding every display in the store.
+  refreshShelf(sh) {
+    refreshShelfVisual(sh.spot, sh.group, sh, this);
+  }
+
   writeSave() {
     this.syncShelfData();
     return saveGame(this.state);
@@ -423,6 +432,7 @@ export default class Game {
     const wage = wages(this);
     const upkeep = operatingCost(this);
     const st = this.runtime.stats;
+    closeOnlineDay(this);
     const { obj, progress, met, bonus } = evaluateObjective(this);
     this.state.cash = rounded(this.state.cash - wage - upkeep + bonus);
     const net = rounded(st.revenue + st.recycle + bonus - st.stockCost - wage - upkeep);
@@ -477,6 +487,7 @@ export default class Game {
     clearCustomers(this);
     resetStaffTimers();
     fluctuatePrices(this);
+    ensureOnlineDay(this);
     this.startPlaying();
     spawnDelivery(this);
     this.ui.updateHUD();

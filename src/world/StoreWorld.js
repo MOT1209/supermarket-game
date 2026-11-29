@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import { floorTexture, outsideTexture, signTexture, makeCanvas } from '../utils/textures.js';
+import {
+  floorTexture,
+  outsideTexture,
+  signTexture,
+  labelTexture,
+  makeCanvas
+} from '../utils/textures.js';
 import { cloneModel } from '../utils/AssetLoader.js';
 import {
   shelfRect,
@@ -279,6 +285,73 @@ export default class StoreWorld {
     this.tagInteract(dump, 'dumpster', 'Dumpster — dispose of trash boxes');
     this.dumpster = dump;
 
+    // Online order packing table. The package only appears once the active
+    // order has been packed, so the world mirrors the saved order state.
+    const pack = new THREE.Group();
+    const packBase = boxMesh(2.0, 0.9, 1.0, 0x6b4f2a);
+    packBase.position.y = 0.45;
+    pack.add(packBase);
+    const packTop = boxMesh(2.2, 0.12, 1.2, 0x8b6a42);
+    packTop.position.y = 0.96;
+    pack.add(packTop);
+    const box = boxMesh(0.72, 0.42, 0.72, 0xb98a4f);
+    box.position.set(0, 1.23, 0);
+    const boxLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.5, 0.2),
+      new THREE.MeshBasicMaterial({ map: labelTexture('ORDER', 0x2b7a3d) })
+    );
+    boxLabel.position.set(0, 1.23, 0.37);
+    pack.add(boxLabel);
+    const packSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.95, 0.28),
+      new THREE.MeshBasicMaterial({ map: labelTexture('PACK ORDER', 0x2b7a3d) })
+    );
+    packSign.position.set(0, 1.52, 0.48);
+    pack.add(packSign);
+    for (const x of [-0.4, 0.4]) {
+      const signPost = boxMesh(0.05, 0.42, 0.05, 0x2f6b40);
+      signPost.position.set(x, 1.17, 0.48);
+      pack.add(signPost);
+    }
+    pack.position.set(9, 0, 4);
+    scene.add(pack);
+    this.tagInteract(pack, 'orderPacking', 'Online order packing table');
+    this.orderPackage = new THREE.Group();
+    this.orderPackage.add(box, boxLabel);
+    this.orderPackage.visible = false;
+    pack.add(this.orderPackage);
+
+    // Outdoor pickup point, clear of the delivery pallet and the entrance.
+    const pickup = new THREE.Group();
+    const post = boxMesh(0.16, 1.9, 0.16, 0x2f6b40);
+    post.position.y = 0.95;
+    pickup.add(post);
+    const board = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.7, 0.58),
+      new THREE.MeshBasicMaterial({
+        map: labelTexture('ONLINE PICKUP', 0x2b7a3d),
+        side: THREE.DoubleSide
+      })
+    );
+    board.position.set(0, 1.75, 0);
+    pickup.add(board);
+    const pickupRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.85, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x7dff9a,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.DoubleSide
+      })
+    );
+    pickupRing.rotation.x = -Math.PI / 2;
+    pickupRing.position.y = 0.03;
+    pickup.add(pickupRing);
+    pickup.position.set(8, 0, 13.6);
+    scene.add(pickup);
+    this.tagInteract(pickup, 'orderPickup', 'Online pickup point');
+    this.orderPickupRing = pickupRing;
+
     this.rebuildStructure();
     this.addBlenderProps();
   }
@@ -482,10 +555,11 @@ export default class StoreWorld {
     this.wallColliders = wallColliders;
     const c = [
       ...wallColliders,
-      // Register, terminal and dumpster.
+      // Register, terminal, dumpster and online-order packing table.
       { minX: 5.5, maxX: 8.5, minZ: 7.2, maxZ: 8.8 },
       { minX: -7.7, maxX: -6.3, minZ: 7.4, maxZ: 8.6 },
-      { minX: -11.3, maxX: -8.7, minZ: 15.2, maxZ: 16.8 }
+      { minX: -11.3, maxX: -8.7, minZ: 15.2, maxZ: 16.8 },
+      { minX: 7.9, maxX: 10.1, minZ: 3.4, maxZ: 4.6 }
     ];
     // Add fixture colliders
     for (const fx of this.game.runtime.fixtures || []) {
