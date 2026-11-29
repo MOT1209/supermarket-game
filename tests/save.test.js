@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defaultState, migrate } from '../src/core/SaveSystem.js';
+import { defaultState, loadGame, migrate, saveGame } from '../src/core/SaveSystem.js';
 import { createDebouncedSave } from '../src/core/saveScheduler.js';
+import { customerReviews } from '../src/systems/Reviews.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -63,6 +64,51 @@ test('migrate keeps only the two player models and three camera views', () => {
   const fixed = migrate(s);
   assert.equal(fixed.playerModel, 'male');
   assert.equal(fixed.viewMode, 'first');
+});
+
+test('save and load keep tips and the counters behind customer reviews', () => {
+  const store = new Map();
+  const original = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key)
+  };
+
+  try {
+    const state = defaultState();
+    state.day = 3;
+    const row = {
+      day: 2,
+      revenue: 210.5,
+      tips: 7.35,
+      stockCost: 90,
+      recycle: 1,
+      happy: 9,
+      angry: 1,
+      walkouts: 2,
+      queueWalkouts: 1,
+      emptyShelf: 1,
+      overpriced: 3,
+      net: 120
+    };
+    state.history = [row];
+    assert.equal(saveGame(state), true);
+
+    const loaded = loadGame();
+    assert.equal(loaded.version, 4);
+    const saved = loaded.history[0];
+    assert.equal(saved.tips, 7.35);
+    assert.equal(saved.walkouts, 2);
+    assert.equal(saved.queueWalkouts, 1);
+    assert.equal(saved.emptyShelf, 1);
+    assert.equal(saved.overpriced, 3);
+    // Same counters, same stars and texts: the review history survives reload.
+    assert.deepEqual(customerReviews(saved), customerReviews(row));
+  } finally {
+    if (original === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = original;
+  }
 });
 
 test('debounced save coalesces bursts into one write', async () => {
