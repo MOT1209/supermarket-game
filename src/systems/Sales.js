@@ -1,4 +1,4 @@
-import { DAY_SECONDS, PRODUCTS } from '../data/products.js';
+import { BOX_COST_MULTIPLIER, DAY_SECONDS, PRODUCTS } from '../data/products.js';
 import { rounded } from '../utils/math.js';
 import { currentSellPrice } from './Pricing.js';
 
@@ -7,6 +7,13 @@ import { currentSellPrice } from './Pricing.js';
 export const BOX_UNITS = 6;
 export const SALES_WINDOW = 7;
 export const TARGET_COVER_DAYS = 1.5;
+export const MIN_COVER_DAYS = 1;
+export const MAX_COVER_DAYS = 3;
+export const COVER_STEP = 0.5;
+
+// The store is open for 13 in-game hours each day, which is the unit used by
+// the "runs out in" hint rather than real-time seconds.
+export const DAY_HOURS = 13;
 
 // A visitor who finds an empty shelf did not buy, but the demand was there.
 // Half a unit keeps that signal useful without inventing full baskets.
@@ -156,16 +163,72 @@ export function buildSalesReport(state, stats = {}, window = SALES_WINDOW) {
   return { days: closed.length + 1, products };
 }
 
-// Cover the next day and a half of demand, capped by the shelf space the
+export function coverDays(state) {
+  return sanitizeCoverDays(state?.coverDays);
+}
+
+// Half-day steps between one and three days of cover. Hand-edited saves and
+// older states without the field fall back to the default.
+export function sanitizeCoverDays(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return TARGET_COVER_DAYS;
+  const stepped = Math.round(n / COVER_STEP) * COVER_STEP;
+  return Math.min(MAX_COVER_DAYS, Math.max(MIN_COVER_DAYS, stepped));
+}
+
+// Units already on the floor in delivery boxes (including the one in the
+// player's hands) so the plan does not pay twice for the same stock.
+export function incomingBoxUnits(runtime) {
+  const boxes = Array.isArray(runtime?.boxes) ? runtime.boxes : [];
+  const all = runtime?.carried ? [...boxes, runtime.carried] : boxes;
+  const seen = new Set();
+  const out = {};
+  for (const box of all) {
+    if (!box || box.trash || !PRODUCTS[box.productId] || seen.has(box)) continue;
+    seen.add(box);
+    out[box.productId] = (out[box.productId] || 0) + units(box.qty);
+  }
+  return out;
+}
+
+// Hours of play before a shelf runs dry at the recent demand rate.
+export function stockCoverHours(stock, avgDemand) {
+  const rate = Number(avgDemand);
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return (units(stock) / rate) * DAY_HOURS;
+}
+
+// One click at the till for every shelf below its cover target.
+export function restockPlan(state, report, { incoming = {} } = {}) {
+  const items = [];
+  let boxes = 0;
+  let total = 0;
+  for (const pid of Object.keys(PRODUCTS)) {
+    const product = PRODUCTS[pid];
+    if (product.license && !state?.licenses?.includes(product.license)) continue;
+    const suggested = orderSuggestion(state, pid, report, incoming?.[pid] || 0);
+    if (!suggested.boxes) continue;
+    const price = Number(state?.prices?.[pid]);
+    const unitCost = Number.isFinite(price) ? price : product.price;
+    const cost = rounded(unitCost * BOX_COST_MULTIPLIER * suggested.boxes);
+    items.push({ pid, boxes: suggested.boxes, cost });
+    boxes += suggested.boxes;
+    total = rounded(total + cost);
+  }
+  return { items, boxes, total };
+}
+
+// Cover the chosen number of days of demand, capped by the shelf space the
 // player actually has. The result is a planning hint, not an automatic order.
-export function orderSuggestion(state, pid, report) {
+export function orderSuggestion(state, pid, report, incoming = 0) {
   const average = cash(report?.products?.[pid]?.avgDemand);
   const shelves = Array.isArray(state?.shelves)
     ? state.shelves.filter((shelf) => shelf.productId === pid)
     : [];
   const stock = shelves.reduce((sum, shelf) => sum + units(shelf.stock), 0);
   const capacity = shelves.reduce((sum, shelf) => sum + units(shelf.capacity), 0);
-  const target = Math.min(capacity, Math.ceil(average * TARGET_COVER_DAYS));
-  const boxes = capacity ? Math.ceil(Math.max(0, target - stock) / BOX_UNITS) : 0;
+  const target = Math.min(capacity, Math.ceil(average * coverDays(state)));
+  const waiting = Math.min(target, units(incoming));
+  const boxes = capacity ? Math.ceil(Math.max(0, target - stock - waiting) / BOX_UNITS) : 0;
   return { stock, capacity, boxes };
 }

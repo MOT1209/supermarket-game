@@ -6,9 +6,13 @@ import { defaultState, migrate } from '../src/core/SaveSystem.js';
 import { dayAlreadyClosed } from '../src/systems/Analytics.js';
 import {
   buildSalesReport,
+  incomingBoxUnits,
   noteMissedDemand,
   orderSuggestion,
   recordBasketSale,
+  restockPlan,
+  sanitizeCoverDays,
+  stockCoverHours,
   stockoutProducts
 } from '../src/systems/Sales.js';
 
@@ -124,6 +128,65 @@ test('a day row already in history is not recorded twice after a reload', () => 
   assert.equal(dayAlreadyClosed(history, 4, 0), false);
   assert.equal(dayAlreadyClosed(history, 5, DAY_SECONDS), false);
   assert.equal(dayAlreadyClosed([], 4, DAY_SECONDS), false);
+});
+
+test('incoming boxes lower the suggestion and are never counted twice', () => {
+  const box = { productId: 'milk', qty: 6, trash: false };
+  const runtime = {
+    boxes: [box, { productId: 'milk', qty: 2, trash: true }],
+    carried: box
+  };
+  assert.deepEqual(incomingBoxUnits(runtime), { milk: 6 });
+
+  const state = { shelves: [{ productId: 'milk', stock: 0, capacity: 12 }] };
+  const report = { products: { milk: { avgDemand: 6 } } };
+  assert.equal(orderSuggestion(state, 'milk', report).boxes, 2);
+  assert.equal(orderSuggestion(state, 'milk', report, 6).boxes, 1);
+});
+
+test('a restock plan totals boxes and costs from the same suggestions', () => {
+  const state = defaultState();
+  state.clock = DAY_SECONDS;
+  state.shelves = [
+    { productId: 'milk', stock: 0, capacity: 12 },
+    { productId: 'bread', stock: 0, capacity: 12 }
+  ];
+  state.prices.milk = 2;
+  state.prices.bread = 1;
+  const report = {
+    products: { milk: { avgDemand: 4 }, bread: { avgDemand: 2 } }
+  };
+
+  const plan = restockPlan(state, report);
+  assert.deepEqual(plan.items, [
+    { pid: 'milk', boxes: 1, cost: 12 },
+    { pid: 'bread', boxes: 1, cost: 6 }
+  ]);
+  assert.equal(plan.boxes, 2);
+  assert.equal(plan.total, 18);
+});
+
+test('cover days move in half-day steps and change the order size', () => {
+  const state = {
+    coverDays: 1,
+    shelves: [{ productId: 'milk', stock: 0, capacity: 24 }]
+  };
+  const report = { products: { milk: { avgDemand: 6 } } };
+
+  assert.equal(orderSuggestion(state, 'milk', report).boxes, 1);
+  state.coverDays = 3;
+  assert.equal(orderSuggestion(state, 'milk', report).boxes, 3);
+  assert.equal(orderSuggestion(state, 'milk', report, 12).boxes, 1);
+  assert.equal(sanitizeCoverDays(2.3), 2.5);
+  assert.equal(sanitizeCoverDays(9), 3);
+  assert.equal(sanitizeCoverDays(0), 1);
+  assert.equal(sanitizeCoverDays('x'), 1.5);
+});
+
+test('stock cover is reported in in-game hours', () => {
+  assert.equal(stockCoverHours(6, 3), 26);
+  assert.equal(stockCoverHours(0, 3), 0);
+  assert.equal(stockCoverHours(5, 0), null);
 });
 
 test('migrate keeps valid product sales and defaults rows from older saves', () => {

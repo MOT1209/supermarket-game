@@ -21,7 +21,12 @@ import {
 } from '../data/build.js';
 import { rounded } from '../utils/math.js';
 import { ACHIEVEMENT_IDS } from '../systems/Achievements.js';
-import { snapshotMissed, snapshotSales } from '../systems/Sales.js';
+import {
+  TARGET_COVER_DAYS,
+  sanitizeCoverDays,
+  snapshotMissed,
+  snapshotSales
+} from '../systems/Sales.js';
 
 function emptyOnlineOrders() {
   return { day: 0, nextId: 1, generated: false, available: [], active: null, history: [] };
@@ -72,6 +77,7 @@ export function defaultState() {
     onlineOrders: emptyOnlineOrders(),
     staff: { restocker: false, cashier: false },
     sensitivity: 0.0008,
+    coverDays: TARGET_COVER_DAYS,
     volume: 0.8,
     graphics: 'high',
     playerModel: 'male',
@@ -301,6 +307,7 @@ export function migrate(data) {
       ? m.sensitivity
       : base.sensitivity;
   m.volume = safeNumber(m.volume, 0.8, 0, 1);
+  m.coverDays = sanitizeCoverDays(data.coverDays ?? base.coverDays);
   m.graphics = GRAPHICS_MODES.has(m.graphics) ? m.graphics : base.graphics;
   m.playerModel = m.playerModel === 'female' ? 'female' : 'male';
   m.viewMode = m.viewMode === 'second' ? 'shoulder' : m.viewMode;

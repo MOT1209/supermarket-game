@@ -113,6 +113,17 @@ test('save and load keep tips, review counters and product sales', () => {
   }
 });
 
+test('migrate keeps a valid cover target and clamps the rest', () => {
+  const s = defaultState();
+  assert.equal(s.coverDays, 1.5);
+  s.coverDays = 2.5;
+  assert.equal(migrate(s).coverDays, 2.5);
+  s.coverDays = 9;
+  assert.equal(migrate(s).coverDays, 3);
+  s.coverDays = 'x';
+  assert.equal(migrate(s).coverDays, 1.5);
+});
+
 test('debounced save coalesces bursts into one write', async () => {
   let writes = 0;
   const debounced = createDebouncedSave(() => {
