@@ -66,7 +66,7 @@ function moveToward(c, tx, tz, speed, dt) {
   return false;
 }
 
-export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid), 0));
+export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid, game.state.prices), 0));
 
 export function clearCustomers(game) {
   for (const c of game.runtime.customers) {

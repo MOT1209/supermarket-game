@@ -11,7 +11,7 @@ export default class CheckoutSystem {
     game.mode = 'modal';
     game.input.exitLock();
     const total = basketTotal(game, c);
-    const list = c.basket.map(pid => `<li>${PRODUCTS[pid].name} — ${money(sellPrice(pid))}</li>`).join('');
+    const list = c.basket.map(pid => `<li>${PRODUCTS[pid].name} — ${money(sellPrice(pid, game.state.prices))}</li>`).join('');
     const byCard = Math.random() < 0.5;
     let html = `<p>Customer basket:</p><ul style="margin-left:20px;line-height:1.7">${list || '<li>(nothing)</li>'}</ul>
       <div class="stat"><span>Total due</span><b>${money(total)}</b></div>`;

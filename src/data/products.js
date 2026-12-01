@@ -36,5 +36,12 @@ export const RECYCLE_BONUS = 0.5;
 export const MAX_CUSTOMERS = 7;
 export const BOX_COST_MULTIPLIER = 6;
 
-export function sellPrice(pid) { return Math.round(PRODUCTS[pid].price * 1.7 * 100) / 100; }
+export const SELL_MARKUP = 1.7;
+export const MAX_LEVEL = 3;              // 4 + 2*4 = 12 spots, every SHELF_SPOT used
+
+// Retail price follows today's wholesale price so the markup holds when costs move.
+export function sellPrice(pid, prices) {
+  const cost = prices && Number.isFinite(prices[pid]) ? prices[pid] : PRODUCTS[pid].price;
+  return Math.round(cost * SELL_MARKUP * 100) / 100;
+}
 export function maxSpots(level) { return 4 + (level - 1) * 4; }

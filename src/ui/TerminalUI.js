@@ -1,5 +1,5 @@
 import {
-  PRODUCTS, LICENSES, sellPrice, maxSpots,
+  PRODUCTS, LICENSES, sellPrice, maxSpots, MAX_LEVEL,
   WAGE_RESTOCKER, WAGE_CASHIER
 } from '../data/products.js';
 import { money, rounded } from '../utils/math.js';
@@ -30,7 +30,7 @@ export default class TerminalUI {
         const cls = tr > 0 ? 'up' : tr < 0 ? 'down' : '';
         const arrow = tr > 0 ? '▲' : tr < 0 ? '▼' : '—';
         h += `<div class="tile"><h3>${p.name}</h3><div>Wholesale: <span class="price">${money(price)}</span> <span class="${cls}">${arrow}</span></div>
-          <div class="small">Shelves sell for ${money(sellPrice(pid))} each</div>
+          <div class="small">Shelves sell for ${money(sellPrice(pid, g.state.prices))} each</div>
           <button class="btn" data-buy="${pid}" style="margin-top:8px">Order box (${money(rounded(price * 6))})</button></div>`;
       }
       h += '</div>';
@@ -47,7 +47,9 @@ export default class TerminalUI {
       h = `<h2>Build & Expand</h2><p>Shelf / fridge capacity: <b>12 items</b>. Store level <b>${g.state.level}</b> — ${used}/${max} spots used.</p>
         <div class="row"><button class="btn" data-build="shelf" ${used >= max || g.state.cash < 150 ? 'disabled' : ''}>＋ Shelf ($150)</button>
         <button class="btn" data-build="fridge" ${used >= max || g.state.cash < 280 ? 'disabled' : ''}>＋ Refrigerator ($280)</button>
-        <button class="btn alt" data-expand="1" ${g.state.cash < 400 * g.state.level ? 'disabled' : ''}>🏬 Expand Store (${money(400 * g.state.level)}) — +4 spots</button></div>
+        ${g.state.level >= MAX_LEVEL
+          ? '<button class="btn alt" disabled>🏬 Store fully expanded</button>'
+          : `<button class="btn alt" data-expand="1" ${g.state.cash < 400 * g.state.level ? 'disabled' : ''}>🏬 Expand Store (${money(400 * g.state.level)}) — +4 spots</button>`}</div>
         <h2>Placed shelves</h2>`;
       g.state.shelves.forEach(sh => {
         h += `<div class="stat"><span>${PRODUCTS[sh.productId].name} ${sh.fridge ? '(fridge)' : ''} — spot ${sh.spot + 1}</span><span>stock ${sh.stock}</span></div>`;

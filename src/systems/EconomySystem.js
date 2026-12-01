@@ -1,6 +1,6 @@
 import {
   PRODUCTS, LICENSES, BOX_COST_MULTIPLIER, SHELF_CAPACITY,
-  maxSpots, WAGE_RESTOCKER, WAGE_CASHIER
+  maxSpots, MAX_LEVEL, WAGE_RESTOCKER, WAGE_CASHIER
 } from '../data/products.js';
 import { rand, rounded } from '../utils/math.js';
 import { createShelfMesh } from '../world/ShelfFactory.js';
@@ -68,6 +68,7 @@ export function buyFurniture(game, type) {
 }
 
 export function expandStore(game) {
+  if (game.state.level >= MAX_LEVEL) { game.ui.toast('Store is already fully expanded'); return; }
   const cost = 400 * game.state.level;
   if (game.state.cash < cost) { game.ui.toast('Not enough cash'); return; }
   game.state.cash = rounded(game.state.cash - cost);

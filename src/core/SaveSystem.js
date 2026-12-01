@@ -1,4 +1,4 @@
-import { PRODUCTS, STARTING_SHELVES, SAVE_KEY, SHELF_CAPACITY } from '../data/products.js';
+import { PRODUCTS, STARTING_SHELVES, SAVE_KEY, SHELF_CAPACITY, MAX_LEVEL } from '../data/products.js';
 
 export function defaultState() {
   const prices = {}, trends = {};
@@ -39,6 +39,8 @@ function migrate(data) {
     spot: Number.isFinite(s.spot) ? s.spot : i,
     fridge: !!s.fridge
   }));
+  // Saves from before the cap may have paid for useless levels; clamp them.
+  migrated.level = Math.min(Math.max(1, Number(migrated.level) || 1), MAX_LEVEL);
   migrated.boxes = Array.isArray(data.boxes)
     ? data.boxes.filter(b => b && PRODUCTS[b.productId] && Number.isFinite(b.x) && Number.isFinite(b.z))
     : null;
