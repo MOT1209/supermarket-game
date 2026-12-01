@@ -66,7 +66,7 @@ function moveToward(c, tx, tz, speed, dt) {
   return false;
 }
 
-export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid), 0));
+export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid, game.state.prices), 0));
 
 export function clearCustomers(game) {
   for (const c of game.runtime.customers) {
@@ -76,11 +76,21 @@ export function clearCustomers(game) {
   game.runtime.customers = [];
 }
 
+let queueSeq = 0;
+
+// Queue order follows the moment each customer joined the line.
 export function reindexQueue(game) {
-  let n = 0;
-  for (const c of game.runtime.customers) {
-    if (c.state === 'queue' || c.state === 'wait') c.queueIndex = n++;
-  }
+  game.runtime.customers
+    .filter(c => c.state === 'queue' || c.state === 'wait')
+    .sort((a, b) => a.queueSeq - b.queueSeq)
+    .forEach((c, n) => { c.queueIndex = n; });
+}
+
+function joinQueue(game, c) {
+  c.state = 'queue';
+  c.timer = 0;
+  c.queueSeq = ++queueSeq;
+  reindexQueue(game);
 }
 
 export function waitingCustomer(game) {
@@ -97,6 +107,7 @@ export function doAutoCheckout(game, c) {
   game.runtime.stats.happy++;
   showEmoji(c, '😊', 2);
   c.state = 'happy';
+  reindexQueue(game);
   game.audio.play('success');
   game.ui.updateHUD();
   game.save();
@@ -120,13 +131,17 @@ export function updateCustomers(game, dt) {
       c.timer -= dt;
       if (c.timer <= 0) {
         const available = runtime.shelves.filter(s => s.stock > 0);
-        if (available.length === 0) {
+        if (available.length === 0 && c.basket.length > 0) {
+          // Shelves ran out mid-shop: pay for what's already in the basket.
+          showEmoji(c, '😕', 2.5);
+          joinQueue(game, c);
+        } else if (available.length === 0) {
           showEmoji(c, '❓', 2.5);
           runtime.stats.angry++;
           c.state = 'angry';
           game.audio.play('error');
         } else if (c.visits >= 3) {
-          c.state = 'queue'; c.timer = 0;
+          joinQueue(game, c);
           if (basketTotal(game, c) > 15) showEmoji(c, '😠', 3);
         } else {
           const sh = pick(available);
@@ -150,14 +165,13 @@ export function updateCustomers(game, dt) {
         c.state = 'browse'; c.timer = rand(0.8, 1.6);
       }
     } else if (c.state === 'queue') {
-      if (c.queueIndex < 0) c.queueIndex = runtime.customers.filter(x => x.state === 'queue' && x !== c).length;
       if (moveToward(c, 7, 6.2 - c.queueIndex * 1.1, 1.8, dt)) {
         c.state = 'wait'; c.timer = 0;
       }
     } else if (c.state === 'wait') {
-      c.queueIndex = runtime.customers.filter(x =>
-        (x.state === 'queue' || x.state === 'wait') && x.queueIndex >= 0 && x < c).length;
-      if (state.staff.cashier && !runtime.checkoutCustomer && c.queueIndex === 0) {
+      // Step forward when someone ahead leaves the line.
+      if (!moveToward(c, 7, 6.2 - c.queueIndex * 1.1, 1.8, dt)) c.state = 'queue';
+      else if (state.staff.cashier && !runtime.checkoutCustomer && c.queueIndex === 0) {
         c.timer += dt;
         if (c.timer > 1.4) doAutoCheckout(game, c);
       }

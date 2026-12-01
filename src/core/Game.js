@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  SHELF_SPOTS, DAY_SECONDS, PRODUCTS, WAGE_RESTOCKER, WAGE_CASHIER
+  SHELF_SPOTS, DAY_SECONDS, PRODUCTS
 } from '../data/products.js';
 import { clamp, rounded } from '../utils/math.js';
 import { loadGame, saveGame, defaultState, deleteSave } from './SaveSystem.js';
@@ -15,8 +15,8 @@ import { updateStaff, resetStaffTimers } from '../entities/Staff.js';
 import UIManager from '../ui/UIManager.js';
 import CheckoutSystem from '../systems/CheckoutSystem.js';
 import { findInteract, interact, updatePrompt } from '../systems/Interaction.js';
-import { spawnDelivery } from '../systems/DeliverySystem.js';
-import { fluctuatePrices, wages } from '../systems/EconomySystem.js';
+import { spawnDelivery, createBox, convertToTrash, showBeacon } from '../systems/DeliverySystem.js';
+import { fluctuatePrices, payWages } from '../systems/EconomySystem.js';
 
 export default class Game {
   constructor() {
@@ -70,7 +70,8 @@ export default class Game {
       this.runtime.shelves.push({ ...shd, group });
     }
     this.world.rebuildColliders();
-    spawnDelivery(this);
+    if (Array.isArray(this.state.boxes)) this.restoreBoxes(this.state.boxes);
+    else spawnDelivery(this);
     this.lastAutosave = performance.now();
     document.getElementById('loading').style.display = 'none';
     this.ui.updateHUD();
@@ -128,11 +129,22 @@ export default class Game {
     const box = this.runtime.carried;
     if (!box) return;
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
-    box.group.position.set(
-      this.player.pos.x + forward.x * 1.2,
-      0,
-      this.player.pos.z + forward.z * 1.2
-    );
+    forward.y = 0;
+    if (forward.lengthSq() < 1e-6) forward.set(-Math.sin(this.player.yaw), 0, -Math.cos(this.player.yaw));
+    forward.normalize();
+    // Try in front first, then closer; never drop into a wall or shelf.
+    let spot = null;
+    for (const d of [1.2, 0.8, 0.5]) {
+      const x = clamp(this.player.pos.x + forward.x * d, -16, 16);
+      const z = clamp(this.player.pos.z + forward.z * d, -12, 20);
+      if (!this.world.collides(x, z)) { spot = [x, z]; break; }
+    }
+    if (!spot) {
+      this.audio.play('error');
+      this.ui.toast('No room to drop the box here');
+      return;
+    }
+    box.group.position.set(spot[0], 0, spot[1]);
     box.group.rotation.set(0, this.player.yaw, 0);
     this.world.interactables.push(box.group);
     this.runtime.carried = null;
@@ -153,7 +165,29 @@ export default class Game {
     });
   }
 
+  // Boxes live in the save so reloading can't summon a free delivery.
+  serializeBoxes() {
+    return this.runtime.boxes.map(b => {
+      const held = b === this.runtime.carried;
+      const p = held ? this.player.pos : b.group.position;
+      return {
+        productId: b.productId, qty: b.qty, trash: b.trash,
+        x: p.x, z: p.z, rotY: held ? this.player.yaw : b.group.rotation.y
+      };
+    });
+  }
+
+  restoreBoxes(list) {
+    for (const d of list) {
+      const box = createBox(this, d.productId, d.qty, new THREE.Vector3(d.x, 0, d.z));
+      box.group.rotation.y = d.rotY || 0;
+      if (d.trash) convertToTrash(this, box);
+    }
+    if (this.runtime.boxes.length) showBeacon(this);
+  }
+
   save(showToast = false) {
+    this.state.boxes = this.serializeBoxes();
     if (saveGame(this.state) && showToast) this.ui.toast('💾 Game saved');
   }
 
@@ -166,12 +200,9 @@ export default class Game {
     if (this.mode === 'summary') return;
     this.mode = 'summary';
     this.input.exitLock();
-    const wage = wages(this);
+    const { paid: wage, quit } = payWages(this);
     const st = this.runtime.stats;
     const net = rounded(st.revenue + st.recycle - st.stockCost - wage);
-    this.state.cash = rounded(this.state.cash - wage);
-    if (this.state.cash < WAGE_RESTOCKER) this.state.staff.restocker = false;
-    if (this.state.cash < WAGE_CASHIER) this.state.staff.cashier = false;
     this.ui.summary.render({
       day: this.state.day,
       revenue: st.revenue,
@@ -181,7 +212,8 @@ export default class Game {
       net,
       happy: st.happy,
       angry: st.angry,
-      cash: this.state.cash
+      cash: this.state.cash,
+      quit
     });
     this.save(false);
   }
