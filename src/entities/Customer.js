@@ -4,6 +4,39 @@ import { pick, rand, rounded } from '../utils/math.js';
 import { emojiTexture } from '../utils/textures.js';
 import { makeCustomerModel, animateCustomer } from './CustomerModel.js';
 import { refreshShelfVisual } from '../world/ShelfFactory.js';
+import { changeRep } from '../systems/Reputation.js';
+import { t } from '../i18n/i18n.js';
+
+export const PATIENCE_SECONDS = 40;
+const THIEF_CHANCE = 0.07;
+const EXIT_Z = 12.6; // past the doorway
+
+// Patience bar: a shared dark background sprite plus a per-customer fill sprite.
+const barBgMat = new THREE.SpriteMaterial({ color: 0x111111, transparent: true, opacity: 0.7, depthTest: false });
+barBgMat.userData.shared = true;
+
+function makePatienceBar() {
+  const bar = new THREE.Group();
+  bar.position.y = 2.22;
+  const bg = new THREE.Sprite(barBgMat);
+  bg.scale.set(0.84, 0.11, 1);
+  const fill = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x4fc46a, depthTest: false }));
+  fill.center.set(0, 0.5);
+  fill.position.x = -0.4;
+  fill.scale.set(0.8, 0.07, 1);
+  bg.renderOrder = 1; fill.renderOrder = 2;
+  bar.add(bg, fill);
+  bar.visible = false;
+  bar.userData.fill = fill;
+  return bar;
+}
+
+function updatePatienceBar(c) {
+  const ratio = Math.max(0, c.patience / PATIENCE_SECONDS);
+  const fill = c.bar.userData.fill;
+  fill.scale.x = 0.8 * ratio;
+  fill.material.color.setHex(ratio > 0.5 ? 0x4fc46a : ratio > 0.25 ? 0xf0b429 : 0xe0483a);
+}
 
 // Emoji textures are cached and shared; customers only own their sprite material.
 const emojiCache = {};
@@ -24,8 +57,26 @@ function makeEmoji() {
 function disposeGroup(group) {
   group.traverse(o => {
     if (o.geometry && !o.isSprite) o.geometry.dispose();
-    if (o.isSprite) o.material.dispose();
+    if (o.isSprite && !o.material.userData.shared) o.material.dispose();
   });
+}
+
+function removeCustomer(game, c) {
+  game.scene.remove(c.group);
+  disposeGroup(c.group);
+  game.world.interactables = game.world.interactables.filter(o => o !== c.group);
+}
+
+// Put a walked-out customer's items back on matching shelves where there is room.
+function restockBasket(game, c) {
+  for (const pid of c.basket) {
+    const sh = game.runtime.shelves.find(s => s.productId === pid && s.stock < s.capacity);
+    if (!sh) continue;
+    sh.stock++;
+    refreshShelfVisual(sh.spot, sh.group, sh, game);
+  }
+  c.basket = [];
+  game.syncShelfData();
 }
 
 export function showEmoji(c, emoji, sec = 2.2) {
@@ -41,14 +92,19 @@ export function spawnCustomer(game) {
   const g = model.root;
   const emoji = makeEmoji();
   g.add(emoji);
+  const bar = makePatienceBar();
+  g.add(bar);
   g.position.set(rand(-1, 1), 0, 16);
   g.scale.setScalar(rand(0.92, 1.08));
   game.scene.add(g);
   game.runtime.customers.push({
     group: g, rig: model.rig,
     armL: model.armL, armR: model.armR, legL: model.legL, legR: model.legR,
-    emoji, state: 'enter', timer: 0, basket: [], queueIndex: -1,
-    emojiTimer: 0, visits: 0, moving: false, walkPhase: rand(0, 6)
+    emoji, bar, state: 'enter', timer: 0, basket: [], queueIndex: -1,
+    emojiTimer: 0, visits: 0, moving: false, walkPhase: rand(0, 6),
+    patience: PATIENCE_SECONDS,
+    thief: game.state.day >= 2 && Math.random() < THIEF_CHANCE,
+    escaped: false
   });
 }
 
@@ -65,13 +121,10 @@ function moveToward(c, tx, tz, speed, dt) {
   return false;
 }
 
-export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid, game.state.prices), 0));
+export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid, game.state), 0));
 
 export function clearCustomers(game) {
-  for (const c of game.runtime.customers) {
-    game.scene.remove(c.group);
-    disposeGroup(c.group);
-  }
+  for (const c of game.runtime.customers) removeCustomer(game, c);
   game.runtime.customers = [];
 }
 
@@ -89,7 +142,61 @@ function joinQueue(game, c) {
   c.state = 'queue';
   c.timer = 0;
   c.queueSeq = ++queueSeq;
+  c.patience = PATIENCE_SECONDS;
+  c.bar.visible = true;
+  updatePatienceBar(c);
   reindexQueue(game);
+}
+
+export function leaveQueue(c) { c.bar.visible = false; }
+
+// Waited too long: walks out, items go back on the shelves.
+function giveUp(game, c) {
+  leaveQueue(c);
+  restockBasket(game, c);
+  showEmoji(c, '😡', 3);
+  c.state = 'angry';
+  game.runtime.stats.angry++;
+  changeRep(game, -4);
+  game.audio.play('error');
+  game.ui.toast(t('toast.gaveUp'));
+  reindexQueue(game);
+}
+
+function startFleeing(game, c) {
+  c.state = 'flee';
+  showEmoji(c, '🏃', 99);
+  c.group.userData.interact = { type: 'thief', prompt: 'prompt.thief' };
+  game.world.interactables.push(c.group);
+  game.audio.play('alarm');
+  game.ui.toast(t('toast.thief'));
+}
+
+export function catchThief(game, c) {
+  game.world.interactables = game.world.interactables.filter(o => o !== c.group);
+  delete c.group.userData.interact;
+  const total = basketTotal(game, c);
+  game.state.cash = rounded(game.state.cash + total);
+  game.runtime.stats.revenue += total;
+  game.runtime.stats.caught++;
+  changeRep(game, 2);
+  showEmoji(c, '😳', 3);
+  c.state = 'angry';
+  game.audio.play('success');
+  game.ui.toast(t('toast.caught', { amount: total.toFixed(2) }));
+  game.ui.updateHUD();
+  game.save();
+}
+
+function thiefEscaped(game, c) {
+  game.world.interactables = game.world.interactables.filter(o => o !== c.group);
+  delete c.group.userData.interact;
+  c.escaped = true;
+  const total = basketTotal(game, c);
+  game.runtime.stats.stolen = rounded(game.runtime.stats.stolen + total);
+  changeRep(game, -2);
+  game.audio.play('error');
+  game.ui.toast(t('toast.escaped', { amount: total.toFixed(2) }));
 }
 
 export function waitingCustomer(game) {
@@ -104,7 +211,9 @@ export function doAutoCheckout(game, c) {
   game.state.lifetimeRevenue += total;
   game.runtime.stats.revenue += total;
   game.runtime.stats.happy++;
+  changeRep(game, 1);
   showEmoji(c, '😊', 2);
+  leaveQueue(c);
   c.state = 'happy';
   reindexQueue(game);
   game.audio.play('success');
@@ -130,15 +239,20 @@ export function updateCustomers(game, dt) {
       c.timer -= dt;
       if (c.timer <= 0) {
         const available = runtime.shelves.filter(s => s.stock > 0);
-        if (available.length === 0 && c.basket.length > 0) {
+        if (available.length === 0 && c.basket.length > 0 && c.thief) {
+          startFleeing(game, c);
+        } else if (available.length === 0 && c.basket.length > 0) {
           // Shelves ran out mid-shop: pay for what's already in the basket.
           showEmoji(c, '😕', 2.5);
           joinQueue(game, c);
         } else if (available.length === 0) {
           showEmoji(c, '❓', 2.5);
           runtime.stats.angry++;
+          changeRep(game, -3);
           c.state = 'angry';
           game.audio.play('error');
+        } else if (c.thief && c.visits >= 2) {
+          startFleeing(game, c);
         } else if (c.visits >= 3) {
           joinQueue(game, c);
           if (basketTotal(game, c) > 15) showEmoji(c, '😠', 3);
@@ -163,11 +277,24 @@ export function updateCustomers(game, dt) {
         }
         c.state = 'browse'; c.timer = rand(0.8, 1.6);
       }
+    } else if (c.state === 'flee') {
+      if (!c.escaped && c.group.position.z > EXIT_Z) thiefEscaped(game, c);
+      if (moveToward(c, 0, 16, 2.5, dt)) {
+        removeCustomer(game, c);
+        runtime.customers.splice(i, 1);
+        continue;
+      }
     } else if (c.state === 'queue') {
+      c.patience -= dt;
+      updatePatienceBar(c);
+      if (c.patience <= 0) { giveUp(game, c); animateCustomer(c, dt); continue; }
       if (moveToward(c, 7, 6.2 - c.queueIndex * 1.1, 1.8, dt)) {
         c.state = 'wait'; c.timer = 0;
       }
     } else if (c.state === 'wait') {
+      c.patience -= dt;
+      updatePatienceBar(c);
+      if (c.patience <= 0) { giveUp(game, c); animateCustomer(c, dt); continue; }
       // Step forward when someone ahead leaves the line.
       if (!moveToward(c, 7, 6.2 - c.queueIndex * 1.1, 1.8, dt)) c.state = 'queue';
       else if (state.staff.cashier && !runtime.checkoutCustomer && c.queueIndex === 0) {
@@ -176,8 +303,7 @@ export function updateCustomers(game, dt) {
       }
     } else if (c.state === 'happy' || c.state === 'angry') {
       if (moveToward(c, rand(-1, 1), 16, 2.6, dt)) {
-        game.scene.remove(c.group);
-        disposeGroup(c.group);
+        removeCustomer(game, c);
         runtime.customers.splice(i, 1);
         reindexQueue(game);
       }

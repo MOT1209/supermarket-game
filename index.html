@@ -15,10 +15,12 @@
   <div id="topbar">
     <div class="panel" id="clockBox">Day 1 &nbsp;|&nbsp; <b id="timeText">8:00 AM</b></div>
     <div class="row">
-      <div class="panel">Cash: <b class="money" id="cashText">$0.00</b></div>
+      <div class="panel" id="repBox" title="Reputation"><span id="repIcon">⭐</span> <b id="repText">50</b></div>
+      <div class="panel"><span data-i18n="hud.cash">Cash:</span> <b class="money" id="cashText">$0.00</b></div>
       <button class="btn alt" id="closeBtn">Close Store</button>
     </div>
   </div>
+  <div class="panel" id="goals"><div class="goalTitle" data-i18n="goal.title">🎯 Today's goals</div><div id="goalList"></div></div>
   <div id="carry"></div>
   <div id="msg"></div>
   <div id="hint">WASD move · Shift sprint · Mouse look · E interact · Q drop box · Esc pause<br>Terminal: plan your store · Deliveries arrive out front</div>
@@ -71,6 +73,7 @@
       <div class="tab active" data-tab="stock">📦 Order Stock</div>
       <div class="tab" data-tab="licenses">📜 Licenses</div>
       <div class="tab" data-tab="build">🔨 Build / Furniture</div>
+      <div class="tab" data-tab="pricing">💲 Pricing</div>
       <div class="tab" data-tab="staff">👥 Staff</div>
       <div class="tab" data-tab="custom">🎨 Customize</div>
     </div>

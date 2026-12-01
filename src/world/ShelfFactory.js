@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PRODUCTS, SHELF_SPOTS } from '../data/products.js';
 import { labelTexture } from '../utils/textures.js';
+import { t, productName } from '../i18n/i18n.js';
 
 // One geometry + material per product type, shared by every shelf. Never disposed.
 const productParts = {};
@@ -58,7 +59,10 @@ function makeShelfProducts(pid, capacity) {
   return group;
 }
 
-export const shelfPrompt = sh => `${PRODUCTS[sh.productId].name} shelf — ${sh.stock}/${sh.capacity}`;
+export const shelfPrompt = sh => {
+  const base = t('prompt.shelf', { name: productName(sh.productId), stock: sh.stock, cap: sh.capacity });
+  return PRODUCTS[sh.productId].cold && !sh.fridge ? `${base} ${t('prompt.needsFridge')}` : base;
+};
 
 export function refreshShelfVisual(spot, group, shd, game) {
   const found = game.runtime.shelves.find(s => s.spot === spot);

@@ -1,4 +1,6 @@
 import { money } from '../utils/math.js';
+import { t } from '../i18n/i18n.js';
+import { reputationLabel } from '../systems/Reputation.js';
 import TerminalUI from './TerminalUI.js';
 import SummaryUI from './SummaryUI.js';
 import PauseUI from './PauseUI.js';
@@ -6,7 +8,7 @@ import PauseUI from './PauseUI.js';
 const IDs = [
   'loading', 'hud', 'prompt', 'cashText', 'timeText', 'clockBox', 'carry', 'msg',
   'startOverlay', 'pauseOverlay', 'terminalOverlay', 'checkoutOverlay', 'summaryOverlay',
-  'tabContent', 'sensVal', 'termCash', 'checkoutBody', 'summaryBody', 'sumDay'
+  'tabContent', 'sensVal', 'repText', 'repBox', 'goalList', 'termCash', 'checkoutBody', 'summaryBody', 'sumDay'
 ];
 
 export default class UIManager {
@@ -73,7 +75,12 @@ export default class UIManager {
   }
 
   updateHUD() {
-    this.el.cashText.textContent = money(this.game.state.cash);
+    const s = this.game.state;
+    this.el.cashText.textContent = money(s.cash);
+    const rep = Math.round(s.reputation);
+    this.el.repText.textContent = rep;
+    this.el.repText.style.color = rep >= 60 ? '#8ff0a4' : rep >= 35 ? '#ffd76b' : '#ff7b6b';
+    this.el.repBox.title = t('hud.reputation', { label: t(reputationLabel(rep)) });
   }
 
   // Called every frame: only touch the DOM when the text actually changes.
@@ -83,6 +90,12 @@ export default class UIManager {
     this._clockDay = day;
     this.el.timeText.textContent = text;
     if (this.el.clockBox.firstChild) this.el.clockBox.firstChild.textContent = `Day ${day}  |  `;
+  }
+
+  updateGoals(html) {
+    if (html === this._goalsHtml) return;
+    this._goalsHtml = html;
+    this.el.goalList.innerHTML = html;
   }
 
   updateCarry(text) {

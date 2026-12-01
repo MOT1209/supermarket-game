@@ -17,6 +17,7 @@ export function updateStaff(game, dt) {
     const add = Math.min(b.qty, sh.capacity - sh.stock);
     sh.stock += add;
     b.qty -= add;
+    game.runtime.stats.stocked += add;
     refreshShelfVisual(sh.spot, sh.group, sh, game);
     game.syncShelfData();
     game.audio.play('place');

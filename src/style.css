@@ -44,3 +44,9 @@ input[type=range]{width:100%;accent-color:#4fc46a}
 .badge{display:inline-block;background:#2b7a3d;border-radius:6px;padding:2px 8px;font-size:12px;margin-left:6px}
 #loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0a0f14;font-size:20px;color:#8ff0a4}
 #fps{position:fixed;top:10px;right:12px;z-index:20;background:rgba(0,0,0,.55);color:#8ff0a4;font:bold 13px/1 monospace;padding:5px 8px;border-radius:6px;pointer-events:none}
+#goals{position:absolute;top:62px;left:12px;font-size:13px;max-width:min(330px,60vw);padding:8px 12px}
+#goals .goalTitle{font-weight:700;color:#ffe08a;margin-bottom:2px}
+#goals .goal{line-height:1.6}
+#goals .goal.done{opacity:.6;text-decoration:line-through}
+html[dir=rtl] #goals{left:auto;right:12px}
+.sale{background:linear-gradient(90deg,#b85f16,#e08a2b);color:#fff;font-weight:700;border-radius:10px;padding:10px 14px;margin:8px 0;text-align:center}

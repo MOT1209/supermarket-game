@@ -1,6 +1,7 @@
 import { DENOMS, PRODUCTS, sellPrice } from '../data/products.js';
 import { money, rounded } from '../utils/math.js';
-import { basketTotal, showEmoji, reindexQueue } from '../entities/Customer.js';
+import { basketTotal, showEmoji, reindexQueue, leaveQueue } from '../entities/Customer.js';
+import { changeRep } from './Reputation.js';
 
 export default class CheckoutSystem {
   constructor(game) { this.game = game; }
@@ -11,7 +12,7 @@ export default class CheckoutSystem {
     game.mode = 'modal';
     game.input.exitLock();
     const total = basketTotal(game, c);
-    const list = c.basket.map(pid => `<li>${PRODUCTS[pid].name} — ${money(sellPrice(pid, game.state.prices))}</li>`).join('');
+    const list = c.basket.map(pid => `<li>${PRODUCTS[pid].name} — ${money(sellPrice(pid, game.state))}</li>`).join('');
     const byCard = Math.random() < 0.5;
     let html = `<p>Customer basket:</p><ul style="margin-left:20px;line-height:1.7">${list || '<li>(nothing)</li>'}</ul>
       <div class="stat"><span>Total due</span><b>${money(total)}</b></div>`;
@@ -74,11 +75,15 @@ export default class CheckoutSystem {
       game.state.lifetimeRevenue += total;
       game.runtime.stats.revenue += total;
       game.runtime.stats.happy++;
+      changeRep(game, 1);
+      leaveQueue(c);
       game.audio.play('success');
       showEmoji(c, '😊', 2.5);
       c.state = 'happy';
     } else {
       game.runtime.stats.angry++;
+      changeRep(game, -3);
+      leaveQueue(c);
       game.audio.play('error');
       showEmoji(c, '😠', 2.5);
       c.state = 'angry';

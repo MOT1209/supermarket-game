@@ -36,12 +36,27 @@ export const RECYCLE_BONUS = 0.5;
 export const MAX_CUSTOMERS = 7;
 export const BOX_COST_MULTIPLIER = 6;
 
-export const SELL_MARKUP = 1.7;
+export const SELL_MARKUP = 1.7;         // default markup; the player can change it
+export const MIN_MARKUP = 1.2;
+export const MAX_MARKUP = 2.5;
 export const MAX_LEVEL = 3;              // 4 + 2*4 = 12 spots, every SHELF_SPOT used
 
-// Retail price follows today's wholesale price so the markup holds when costs move.
-export function sellPrice(pid, prices) {
+// Retail price = today's wholesale price x the player's markup.
+export function sellPrice(pid, state) {
+  const prices = state && state.prices;
   const cost = prices && Number.isFinite(prices[pid]) ? prices[pid] : PRODUCTS[pid].price;
-  return Math.round(cost * SELL_MARKUP * 100) / 100;
+  const markup = state && Number.isFinite(state.markup) ? state.markup : SELL_MARKUP;
+  return Math.round(cost * markup * 100) / 100;
 }
+
+// How many shoppers a markup attracts relative to the default (1 = normal).
+export function demandFactor(markup) {
+  return Math.pow(SELL_MARKUP / markup, 1.6);
+}
+
+export const freshStats = () => ({
+  revenue: 0, stockCost: 0, happy: 0, angry: 0, recycle: 0,
+  recycled: 0, stocked: 0, spoiled: 0, spoiledCost: 0, stolen: 0,
+  caught: 0, spillsCleaned: 0, repStart: null
+});
 export function maxSpots(level) { return 4 + (level - 1) * 4; }

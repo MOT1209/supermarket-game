@@ -1,7 +1,12 @@
 import * as THREE from 'three';
 import {
-  SHELF_SPOTS, DAY_SECONDS, PRODUCTS
+  SHELF_SPOTS, DAY_SECONDS, PRODUCTS, freshStats
 } from '../data/products.js';
+import { spawnRate } from '../systems/Reputation.js';
+import { t } from '../i18n/i18n.js';
+import { updateFreshness } from '../systems/Freshness.js';
+import { updateEvents, clearSpills } from '../systems/Events.js';
+import { generateObjectives, checkObjectives, renderObjectives } from '../systems/Objectives.js';
 import { clamp, rounded } from '../utils/math.js';
 import { loadGame, saveGame, defaultState, deleteSave } from './SaveSystem.js';
 import AudioManager from './Audio.js';
@@ -39,8 +44,8 @@ export default class Game {
     this.state = loadGame() || defaultState();
     this.runtime = {
       elapsed: this.state.clock || 0,
-      stats: { revenue: 0, stockCost: 0, happy: 0, angry: 0, recycle: 0 },
-      shelves: [], boxes: [], customers: [],
+      stats: this.state.dayStats, // persisted, so a reload mid-day keeps today's numbers
+      shelves: [], boxes: [], customers: [], spills: [],
       carried: null, checkoutCustomer: null
     };
 
@@ -79,6 +84,9 @@ export default class Game {
     this.world.rebuildColliders();
     if (Array.isArray(this.state.boxes)) this.restoreBoxes(this.state.boxes);
     else spawnDelivery(this);
+    if (!this.state.objectives) generateObjectives(this);
+    if (this.runtime.stats.repStart === null) this.runtime.stats.repStart = this.state.reputation;
+    this.goalTimer = 0;
     this.lastAutosave = performance.now();
     document.getElementById('loading').style.display = 'none';
     this.ui.updateHUD();
@@ -97,6 +105,14 @@ export default class Game {
       this.updateClock(dt);
       updateCustomers(this, dt);
       updateStaff(this, dt);
+      updateFreshness(this, dt);
+      updateEvents(this, dt);
+      this.goalTimer -= dt;
+      if (this.goalTimer <= 0) {
+        this.goalTimer = 0.4;
+        checkObjectives(this);
+        this.ui.updateGoals(renderObjectives(this));
+      }
       updatePrompt(this, findInteract(this));
     }
 
@@ -128,7 +144,7 @@ export default class Game {
     this.ui.updateClock(`${hh}:${String(m).padStart(2, '0')} ${ap}`, this.state.day);
     this.lighting.update(t);
     if (t >= 1) this.closeStore();
-    else if (Math.random() < dt * 0.13) spawnCustomer(this);
+    else if (Math.random() < dt * spawnRate(this)) spawnCustomer(this);
   }
 
   onInteract() { interact(this); }
@@ -210,7 +226,9 @@ export default class Game {
     this.input.exitLock();
     const { paid: wage, quit } = payWages(this);
     const st = this.runtime.stats;
-    const net = rounded(st.revenue + st.recycle - st.stockCost - wage);
+    const goals = this.state.objectives || [];
+    const goalRewards = goals.filter(o => o.done).reduce((a, o) => a + o.reward, 0);
+    const net = rounded(st.revenue + st.recycle + goalRewards - st.stockCost - wage);
     this.ui.summary.render({
       day: this.state.day,
       revenue: st.revenue,
@@ -221,7 +239,16 @@ export default class Game {
       happy: st.happy,
       angry: st.angry,
       cash: this.state.cash,
-      quit
+      quit,
+      goals,
+      goalRewards,
+      repStart: st.repStart ?? this.state.reputation,
+      repEnd: this.state.reputation,
+      spoiled: st.spoiled,
+      spoiledCost: st.spoiledCost,
+      stolen: st.stolen,
+      caught: st.caught,
+      spillsCleaned: st.spillsCleaned
     });
     this.save(false);
   }
@@ -230,8 +257,13 @@ export default class Game {
     this.state.day++;
     this.runtime.elapsed = 0;
     this.state.clock = 0;
-    this.runtime.stats = { revenue: 0, stockCost: 0, happy: 0, angry: 0, recycle: 0 };
+    this.state.dayStats = freshStats();
+    this.runtime.stats = this.state.dayStats;
+    this.runtime.stats.repStart = this.state.reputation;
+    generateObjectives(this);
+    this.ui.updateGoals(renderObjectives(this));
     clearCustomers(this);
+    clearSpills(this);
     resetStaffTimers();
     fluctuatePrices(this);
     this.ui.hide('summary');
@@ -240,6 +272,6 @@ export default class Game {
     spawnDelivery(this);
     this.ui.updateHUD();
     this.save(false);
-    this.ui.toast(`Day ${this.state.day} begins — new prices & delivery!`);
+    this.ui.toast(this.state.saleDay ? t('toast.saleDay') : t('toast.newDay', { day: this.state.day }));
   }
 }

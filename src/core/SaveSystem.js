@@ -1,5 +1,8 @@
 import { DEFAULT_QUALITY, QUALITY } from './Quality.js';
-import { PRODUCTS, STARTING_SHELVES, SAVE_KEY, SHELF_CAPACITY, MAX_LEVEL } from '../data/products.js';
+import {
+  PRODUCTS, STARTING_SHELVES, SAVE_KEY, SHELF_CAPACITY, MAX_LEVEL,
+  SELL_MARKUP, MIN_MARKUP, MAX_MARKUP, freshStats
+} from '../data/products.js';
 
 export function defaultState() {
   const prices = {}, trends = {};
@@ -21,6 +24,15 @@ export function defaultState() {
     sensitivity: 0.0008,
     quality: DEFAULT_QUALITY,
     showFps: false,
+    showMinimap: true,
+    lang: null,          // null = follow the browser language
+    musicVol: 0.35,
+    sfxVol: 0.8,
+    reputation: 50,      // 0-100, drives how many shoppers come in
+    markup: SELL_MARKUP,
+    dayStats: freshStats(),
+    objectives: null,    // generated at the start of each day
+    saleDay: false,
     clock: 0,
     lifetimeRevenue: 0,
     boxes: null // null = today's delivery not spawned yet; array = saved boxes
@@ -44,6 +56,10 @@ function migrate(data) {
   }));
   // Saves from before the cap may have paid for useless levels; clamp them.
   if (!QUALITY[migrated.quality]) migrated.quality = DEFAULT_QUALITY;
+  migrated.dayStats = { ...freshStats(), ...(data.dayStats || {}) };
+  migrated.reputation = Math.min(100, Math.max(0, Number(migrated.reputation) || 0));
+  migrated.markup = Math.min(MAX_MARKUP, Math.max(MIN_MARKUP, Number(migrated.markup) || SELL_MARKUP));
+  if (!Array.isArray(migrated.objectives)) migrated.objectives = null;
   migrated.level = Math.min(Math.max(1, Number(migrated.level) || 1), MAX_LEVEL);
   migrated.boxes = Array.isArray(data.boxes)
     ? data.boxes.filter(b => b && PRODUCTS[b.productId] && Number.isFinite(b.x) && Number.isFinite(b.z))
