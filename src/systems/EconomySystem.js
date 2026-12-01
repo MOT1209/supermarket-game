@@ -24,13 +24,14 @@ export function buyLicense(game, id) {
   if (game.state.cash < l.cost) { game.ui.toast('Not enough cash'); return; }
   game.state.cash = rounded(game.state.cash - l.cost);
   game.state.licenses.push(id);
+  let msg = `${l.name} unlocked!`;
   if (game.state.shelves.length < maxSpots(game.state.level)) {
     addShelf(game, l.product, PRODUCTS[l.product].cold);
   } else {
-    game.ui.toast('License bought — buy a shelf to display it');
+    msg += ' Buy a shelf to display it.';
   }
   game.audio.play('success');
-  game.ui.toast(`${l.name} unlocked!`);
+  game.ui.toast(msg);
   game.ui.updateHUD();
   game.save();
 }
@@ -104,9 +105,20 @@ export function fluctuatePrices(game) {
   }
 }
 
-export function wages(game) {
-  let w = 0;
-  if (game.state.staff.restocker) w += WAGE_RESTOCKER;
-  if (game.state.staff.cashier) w += WAGE_CASHIER;
-  return w;
+// Pays each hired role; anyone the store can't afford quits unpaid,
+// so wages never push cash below zero.
+export function payWages(game) {
+  let paid = 0;
+  const quit = [];
+  for (const [role, wage] of [['restocker', WAGE_RESTOCKER], ['cashier', WAGE_CASHIER]]) {
+    if (!game.state.staff[role]) continue;
+    if (game.state.cash >= wage) {
+      game.state.cash = rounded(game.state.cash - wage);
+      paid += wage;
+    } else {
+      game.state.staff[role] = false;
+      quit.push(role);
+    }
+  }
+  return { paid, quit };
 }

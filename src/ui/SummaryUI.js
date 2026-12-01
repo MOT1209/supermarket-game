@@ -17,7 +17,8 @@ export default class SummaryUI {
       <div class="stat" style="border-color:#6fe089"><span>💰 Net Profit</span><b style="color:${data.net >= 0 ? '#8ff0a4' : '#ff7b6b'}">${money(data.net)}</b></div>
       <div class="stat"><span>😊 Happy Customers</span><b>${data.happy}</b></div>
       <div class="stat"><span>😠 Angry Customers</span><b>${data.angry}</b></div>
-      <div class="stat"><span>💵 Cash on hand</span><b class="money">${money(data.cash)}</b></div>`;
+      <div class="stat"><span>💵 Cash on hand</span><b class="money">${money(data.cash)}</b></div>
+      ${data.quit && data.quit.length ? `<div class="stat" style="border-color:#ff7b6b"><span>🚪 Quit (couldn't pay wages)</span><b>${data.quit.join(', ')}</b></div>` : ''}`;
     this.ui.show('summary');
   }
 
