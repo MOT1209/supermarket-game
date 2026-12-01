@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { floorTexture, outsideTexture, signTexture, makeCanvas } from '../utils/textures.js';
+import { t } from '../i18n/i18n.js';
 
 const boxMesh = (w, h, d, color, opts = {}) => {
   const m = new THREE.Mesh(
@@ -8,6 +9,30 @@ const boxMesh = (w, h, d, color, opts = {}) => {
   );
   m.castShadow = true; m.receiveShadow = true;
   return m;
+};
+
+function welcomeTexture() {
+  return makeCanvas((x, w, h) => {
+    x.fillStyle = '#1d5130'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#8fd6a2'; x.lineWidth = 8; x.strokeRect(12, 12, w - 24, h - 24);
+    x.fillStyle = '#eafbe9'; x.font = 'bold 52px Arial, Tahoma, sans-serif'; x.textAlign = 'center';
+    x.fillText(t('sign.welcome'), w / 2, h / 2 + 18);
+  }, 512, 256);
+}
+
+function aisleTexture(n) {
+  return makeCanvas((cx, w, h) => {
+    cx.fillStyle = '#143b25'; cx.fillRect(0, 0, w, h);
+    cx.strokeStyle = '#ffd76b'; cx.lineWidth = 6; cx.strokeRect(8, 8, w - 16, h - 16);
+    cx.fillStyle = '#fff5d6'; cx.font = 'bold 44px Arial, Tahoma, sans-serif'; cx.textAlign = 'center';
+    cx.fillText(t('sign.aisle', { n }), w / 2, h / 2 + 16);
+  }, 512, 128);
+}
+
+const swapMap = (mesh, tex) => {
+  mesh.material.map.dispose();
+  mesh.material.map = tex;
+  mesh.material.needsUpdate = true;
 };
 
 export default class StoreWorld {
@@ -61,17 +86,10 @@ export default class StoreWorld {
 
     const mat = new THREE.Mesh(
       new THREE.PlaneGeometry(3.4, 1.6),
-      new THREE.MeshStandardMaterial({
-        map: makeCanvas((x, w, h) => {
-          x.fillStyle = '#1d5130'; x.fillRect(0, 0, w, h);
-          x.strokeStyle = '#8fd6a2'; x.lineWidth = 8; x.strokeRect(12, 12, w - 24, h - 24);
-          x.fillStyle = '#eafbe9'; x.font = 'bold 52px Arial'; x.textAlign = 'center';
-          x.fillText('WELCOME', w / 2, h / 2 + 18);
-        }, 512, 256),
-        roughness: 1
-      })
+      new THREE.MeshStandardMaterial({ map: welcomeTexture(), roughness: 1 })
     );
     mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.02, 10.8); scene.add(mat);
+    this.welcomeMat = mat;
 
     const potMat = new THREE.MeshStandardMaterial({ color: 0xa9613c, roughness: 0.9 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8a4a, roughness: 0.85 });
@@ -84,24 +102,19 @@ export default class StoreWorld {
       }
     }
 
-    const aisleSign = (text, x) => {
+    this.aisleSigns = [];
+    const aisleSign = (n, x) => {
       const s = new THREE.Mesh(
         new THREE.PlaneGeometry(2.2, 0.55),
-        new THREE.MeshBasicMaterial({
-          map: makeCanvas((cx, w, h) => {
-            cx.fillStyle = '#143b25'; cx.fillRect(0, 0, w, h);
-            cx.strokeStyle = '#ffd76b'; cx.lineWidth = 6; cx.strokeRect(8, 8, w - 16, h - 16);
-            cx.fillStyle = '#fff5d6'; cx.font = 'bold 44px Arial'; cx.textAlign = 'center';
-            cx.fillText(text, w / 2, h / 2 + 16);
-          }, 512, 128),
-          side: THREE.DoubleSide
-        })
+        new THREE.MeshBasicMaterial({ map: aisleTexture(n), side: THREE.DoubleSide })
       );
       s.position.set(x, 3.6, -2);
+      s.userData.aisle = n;
       scene.add(s);
+      this.aisleSigns.push(s);
     };
-    aisleSign('AISLE 1', -5);
-    aisleSign('AISLE 2', 3);
+    aisleSign(1, -5);
+    aisleSign(2, 3);
 
     // Delivery pallet outside
     const pallet = new THREE.Mesh(
@@ -121,7 +134,7 @@ export default class StoreWorld {
     const screen = boxMesh(0.7, 0.5, 0.5, 0x222a26); screen.position.set(-0.6, 1.4, 0); reg.add(screen);
     const scan = boxMesh(0.5, 0.08, 0.35, 0xcc2222, { emissive: 0x661111 }); scan.position.set(0.5, 1.16, 0); reg.add(scan);
     reg.position.set(7, 0, 8); scene.add(reg);
-    this.tagInteract(reg, 'register', 'Register — check out customer');
+    this.tagInteract(reg, 'register', 'prompt.register');
     this.register = reg;
     this.cashierSpot = new THREE.Vector3(7, 0, 6.2);
 
@@ -131,7 +144,7 @@ export default class StoreWorld {
     const sc = boxMesh(1.05, 0.7, 0.08, 0x0c2a1a, { emissive: 0x0a3a20 });
     sc.position.set(0, 1.35, -0.32); sc.rotation.x = -0.25; term.add(sc);
     term.position.set(-7, 0, 8); term.rotation.y = Math.PI; scene.add(term);
-    this.tagInteract(term, 'terminal', 'Store Terminal — manage your store');
+    this.tagInteract(term, 'terminal', 'prompt.terminal');
     this.terminal = term;
 
     // Delivery marker + beacon
@@ -155,7 +168,7 @@ export default class StoreWorld {
     const bin = boxMesh(2.2, 1.2, 1.4, 0x2f6b40); bin.position.y = 0.6; dump.add(bin);
     const lid = boxMesh(2.4, 0.12, 1.5, 0x224d31, { metalness: 0.3 }); lid.position.y = 1.28; dump.add(lid);
     dump.position.set(-10, 0, 16); scene.add(dump);
-    this.tagInteract(dump, 'dumpster', 'Dumpster — dispose of trash boxes');
+    this.tagInteract(dump, 'dumpster', 'prompt.dumpster');
     this.dumpster = dump;
 
     this.rebuildColliders();
@@ -188,6 +201,12 @@ export default class StoreWorld {
     this.sign.material.map.dispose();
     this.sign.material.map = signTexture(name);
     this.sign.material.needsUpdate = true;
+  }
+
+  // Redraw the 3D text signs in the current language.
+  relabel() {
+    swapMap(this.welcomeMat, welcomeTexture());
+    for (const s of this.aisleSigns) swapMap(s, aisleTexture(s.userData.aisle));
   }
 
   updateBeacon(time) {

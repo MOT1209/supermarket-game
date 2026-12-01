@@ -46,7 +46,7 @@ export function labelTexture(name, color) {
     x.fillRect(0, 0, w, h);
     x.fillStyle = 'rgba(255,255,255,.92)';
     x.fillRect(0, h * 0.55, w, h * 0.45);
-    x.fillStyle = '#111'; x.font = 'bold 34px Arial';
+    x.fillStyle = '#111'; x.font = 'bold 34px Arial, Tahoma, sans-serif';
     x.textAlign = 'center'; x.fillText(name, w / 2, h * 0.82);
     x.fillStyle = 'rgba(255,255,255,.35)';
     x.fillRect(8, 8, w - 16, h * 0.32);

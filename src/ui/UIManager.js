@@ -1,4 +1,6 @@
 import { money } from '../utils/math.js';
+import { t, getLang } from '../i18n/i18n.js';
+import { reputationLabel } from '../systems/Reputation.js';
 import TerminalUI from './TerminalUI.js';
 import SummaryUI from './SummaryUI.js';
 import PauseUI from './PauseUI.js';
@@ -6,7 +8,7 @@ import PauseUI from './PauseUI.js';
 const IDs = [
   'loading', 'hud', 'prompt', 'cashText', 'timeText', 'clockBox', 'carry', 'msg',
   'startOverlay', 'pauseOverlay', 'terminalOverlay', 'checkoutOverlay', 'summaryOverlay',
-  'tabContent', 'sensVal', 'termCash', 'checkoutBody', 'summaryBody', 'sumDay'
+  'tabContent', 'sensVal', 'repText', 'repBox', 'goalList', 'termCash', 'checkoutBody', 'summaryBody', 'sumDay'
 ];
 
 export default class UIManager {
@@ -30,21 +32,26 @@ export default class UIManager {
       g.input.requestLock();
     };
     document.getElementById('newGameBtn').onclick = () => {
-      if (confirm('Start a completely new game? Your current save will be erased.')) g.newGame();
+      if (confirm(t('confirm.newGame'))) g.newGame();
     };
     document.getElementById('resumeBtn').onclick = () => {
       this.hideAll(); g.mode = 'playing'; g.input.requestLock();
     };
     document.getElementById('saveBtn').onclick = () => g.save(true);
     document.getElementById('resetBtn').onclick = () => {
-      if (confirm('Reset all saved progress?')) g.newGame();
+      if (confirm(t('confirm.reset'))) g.newGame();
     };
     document.getElementById('closeBtn').onclick = () => { if (g.mode === 'playing') g.closeStore(); };
     document.getElementById('termClose').onclick = () => this.closeTerminal();
     document.getElementById('nextDayBtn').onclick = () => this.summary.nextDay();
-    document.querySelectorAll('.tab').forEach(t => {
-      t.onclick = () => { this.terminal.activeTab = t.dataset.tab; this.terminal.render(); };
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.onclick = () => { this.terminal.activeTab = tab.dataset.tab; this.terminal.render(); };
     });
+    document.querySelectorAll('.langBtn').forEach(b => {
+      b.onclick = () => g.setLanguage(getLang() === 'ar' ? 'en' : 'ar');
+    });
+    document.getElementById('langSelect').onchange = e => g.setLanguage(e.target.value);
+    this.refreshTexts();
   }
 
   show(name) {
@@ -73,7 +80,12 @@ export default class UIManager {
   }
 
   updateHUD() {
-    this.el.cashText.textContent = money(this.game.state.cash);
+    const s = this.game.state;
+    this.el.cashText.textContent = money(s.cash);
+    const rep = Math.round(s.reputation);
+    this.el.repText.textContent = rep;
+    this.el.repText.style.color = rep >= 60 ? '#8ff0a4' : rep >= 35 ? '#ffd76b' : '#ff7b6b';
+    this.el.repBox.title = t('hud.reputation', { label: t(reputationLabel(rep)) });
   }
 
   // Called every frame: only touch the DOM when the text actually changes.
@@ -82,7 +94,24 @@ export default class UIManager {
     this._clockText = text;
     this._clockDay = day;
     this.el.timeText.textContent = text;
-    if (this.el.clockBox.firstChild) this.el.clockBox.firstChild.textContent = `Day ${day}  |  `;
+    if (this.el.clockBox.firstChild) this.el.clockBox.firstChild.textContent = t('hud.day', { day }) + '  |  ';
+  }
+
+  // Re-render text that isn't tagged with data-i18n (after a language switch).
+  refreshTexts() {
+    this._clockText = this._clockDay = this._carryText = this._promptText = undefined;
+    this.updateHUD();
+    if (this.el.terminalOverlay.classList.contains('show')) this.terminal.render();
+    document.title = t('app.title');
+    document.querySelectorAll('.langBtn').forEach(b => { b.textContent = t('lang.switch'); });
+    const sel = document.getElementById('langSelect');
+    if (sel) sel.value = getLang();
+  }
+
+  updateGoals(html) {
+    if (html === this._goalsHtml) return;
+    this._goalsHtml = html;
+    this.el.goalList.innerHTML = html;
   }
 
   updateCarry(text) {

@@ -3,6 +3,7 @@ import { PRODUCTS } from '../data/products.js';
 import { pick, rand } from '../utils/math.js';
 import { labelTexture } from '../utils/textures.js';
 import { boxMesh } from '../utils/meshes.js';
+import { t, productName } from '../i18n/i18n.js';
 
 function makeBox(game, pid, pos) {
   const g = new THREE.Group();
@@ -10,7 +11,7 @@ function makeBox(game, pid, pos) {
   const tape = boxMesh(0.12, 0.72, 0.92, 0xddc08a); tape.position.y = 0.35; g.add(tape);
   const lbl = new THREE.Mesh(
     new THREE.PlaneGeometry(0.6, 0.3),
-    new THREE.MeshBasicMaterial({ map: labelTexture(PRODUCTS[pid].name, PRODUCTS[pid].color) })
+    new THREE.MeshBasicMaterial({ map: labelTexture(productName(pid), PRODUCTS[pid].color) })
   );
   lbl.position.set(0, 0.42, 0.46); g.add(lbl);
   g.position.copy(pos);
@@ -33,12 +34,10 @@ export function updateBoxLabel(game, box) {
   const lbl = box.group.children.find(c => c.geometry && c.geometry.type === 'PlaneGeometry');
   if (lbl) {
     lbl.material.map.dispose();
-    lbl.material.map = labelTexture(PRODUCTS[box.productId].name, PRODUCTS[box.productId].color);
+    lbl.material.map = labelTexture(productName(box.productId), PRODUCTS[box.productId].color);
     lbl.material.needsUpdate = true;
   }
-  box.group.userData.interact.prompt = box.trash
-    ? 'Empty box — carry to dumpster'
-    : `${PRODUCTS[box.productId].name} box (${box.qty}) — E to pick up`;
+  box.group.userData.interact.prompt = box.trash ? 'prompt.trashBox' : 'prompt.boxGeneric';
 }
 
 export function rebuildBoxLabel(game, box) { updateBoxLabel(game, box); }
@@ -75,7 +74,7 @@ export function spawnDelivery(game) {
   }
   showBeacon(game);
   game.audio.play('delivery');
-  game.ui.toast('📦 New delivery arrived outside!');
+  game.ui.toast(t('toast.delivery'));
 }
 
 export function spawnOneBox(game, pid) {

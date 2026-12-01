@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp } from '../utils/math.js';
 
 const _dir = new THREE.Vector3();
+const _axis = { x: 0, y: 0 };
 const HOLD_DROP = new THREE.Vector3(0, -0.5, 0);
 
 export default class Player {
@@ -15,12 +16,11 @@ export default class Player {
   }
 
   update(dt) {
-    const keys = this.game.input.keys;
-    if (keys['w'] || keys['arrowup']) this.vel.z -= 1;
-    if (keys['s'] || keys['arrowdown']) this.vel.z += 1;
-    if (keys['a'] || keys['arrowleft']) this.vel.x -= 1;
-    if (keys['d'] || keys['arrowright']) this.vel.x += 1;
-    const sprint = keys['shift'] || false;
+    const input = this.game.input;
+    input.moveAxis(_axis);
+    this.vel.x = _axis.x;
+    this.vel.z = _axis.y;
+    const sprint = input.sprinting;
     const speed = sprint ? 8.5 : 4.8;
     this.vel.clampLength(0, 1);
 

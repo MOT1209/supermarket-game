@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <link rel="icon" href="data:,">
 <title>FRESH MART v2.0 — 3D Supermarket Simulator</title>
 </head>
@@ -15,82 +15,93 @@
   <div id="topbar">
     <div class="panel" id="clockBox">Day 1 &nbsp;|&nbsp; <b id="timeText">8:00 AM</b></div>
     <div class="row">
-      <div class="panel">Cash: <b class="money" id="cashText">$0.00</b></div>
-      <button class="btn alt" id="closeBtn">Close Store</button>
+      <div class="panel" id="repBox" title="Reputation"><span id="repIcon">⭐</span> <b id="repText">50</b></div>
+      <div class="panel">💵 <span class="lbl" data-i18n="hud.cash">Cash:</span> <b class="money" id="cashText">$0.00</b></div>
+      <button class="btn alt" id="closeBtn">🌙 <span class="lbl" data-i18n="hud.close">Close Store</span></button>
     </div>
   </div>
+  <div class="panel" id="goals"><div class="goalTitle" data-i18n="goal.title">🎯 Today's goals</div><div id="goalList"></div></div>
   <div id="carry"></div>
   <div id="msg"></div>
-  <div id="hint">WASD move · Shift sprint · Mouse look · E interact · Q drop box · Esc pause<br>Terminal: plan your store · Deliveries arrive out front</div>
+  <div id="hint" data-i18n-html="hint.desktop">WASD move · Shift sprint · Mouse look · E interact · Q drop box · M map · Esc pause<br>Terminal: plan your store · Deliveries arrive out front</div>
 </div>
 
 <div class="overlay show" id="startOverlay">
   <div class="card">
-    <h1>🛒 FRESH MART <span style="font-size:16px;color:#ffe08a">v2.0</span></h1>
-    <p>Welcome to your supermarket! Stock shelves from delivery boxes, serve customers at the register, grow your store and become the biggest market in town.</p>
-    <h2>How to play</h2>
-    <p>• <b>WASD</b> to walk, <b>Shift</b> to sprint, <b>mouse</b> to look around.<br>
-    • Press <b>E</b> to pick up a delivery box, then press <b>E</b> at a matching shelf to stock it.<br>
-    • Empty boxes become trash — carry them to the outdoor dumpster for a recycling bonus.<br>
-    • At the register press <b>E</b> to check out customers (card or exact cash change).<br>
-    • Use the <b>Store Terminal</b> to order stock, buy licenses, build furniture, hire staff and rename your store.<br>
-    • Your progress saves automatically. Press <b>Esc</b> for settings.</p>
+    <div class="row" style="justify-content:space-between">
+      <h1>🛒 FRESH MART <span style="font-size:16px;color:#ffe08a">v2.0</span></h1>
+      <button class="btn gray langBtn">العربية</button>
+    </div>
+    <p data-i18n="start.welcome">Welcome to your supermarket! Stock shelves from delivery boxes, serve customers at the register, grow your store and become the biggest market in town.</p>
+    <h2 data-i18n="start.howto">How to play</h2>
+    <p data-i18n-html="start.steps"></p>
     <div class="row" style="margin-top:16px">
-      <button class="btn" id="startBtn">▶ Start / Continue Game</button>
-      <button class="btn red" id="newGameBtn">🗑 New Game</button>
+      <button class="btn" id="startBtn" data-i18n="start.play">▶ Start / Continue Game</button>
+      <button class="btn red" id="newGameBtn" data-i18n="start.new">🗑 New Game</button>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="pauseOverlay">
   <div class="card" style="width:min(480px,94vw)">
-    <h1>⏸ Paused</h1>
-    <h2>Settings</h2>
-    <label>Mouse Sensitivity: <span id="sensVal">0.00080</span></label>
-    <input type="range" id="sensSlider" min="20" max="200" value="80">
-    <p class="small">Lower = slower, more precise camera. Default 0.0008.</p>
-    <label>Graphics Quality</label>
-    <select id="qualitySelect">
-      <option value="low">Low — no shadows, fastest</option>
-      <option value="medium">Medium — balanced</option>
-      <option value="high">High — soft shadows, sharpest</option>
+    <h1 data-i18n="pause.title">⏸ Paused</h1>
+    <h2 data-i18n="pause.settings">Settings</h2>
+    <label data-i18n="pause.lang">Language</label>
+    <select id="langSelect">
+      <option value="en">English</option>
+      <option value="ar">العربية</option>
     </select>
-    <label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="fpsToggle"> Show FPS counter</label>
+    <label><span data-i18n="pause.sens">Mouse sensitivity</span>: <span id="sensVal" dir="ltr">0.00080</span></label>
+    <input type="range" id="sensSlider" min="20" max="200" value="80" dir="ltr">
+    <p class="small" data-i18n="pause.sensHelp">Lower = slower, more precise camera. Default 0.0008.</p>
+    <label><span data-i18n="pause.music">Music volume</span>: <span id="musicVal" dir="ltr"></span></label>
+    <input type="range" id="musicSlider" min="0" max="100" step="5" dir="ltr">
+    <label><span data-i18n="pause.sfx">Sound effects volume</span>: <span id="sfxVal" dir="ltr"></span></label>
+    <input type="range" id="sfxSlider" min="0" max="100" step="5" dir="ltr">
+    <label data-i18n="pause.quality">Graphics Quality</label>
+    <select id="qualitySelect">
+      <option value="low" data-i18n="quality.low">Low — no shadows, fastest</option>
+      <option value="medium" data-i18n="quality.medium">Medium — balanced</option>
+      <option value="high" data-i18n="quality.high">High — soft shadows, sharpest</option>
+    </select>
+    <label class="check"><input type="checkbox" id="fpsToggle"> <span data-i18n="pause.fps">Show FPS counter</span></label>
+    <label class="check"><input type="checkbox" id="mapToggle"> <span data-i18n="pause.map">Show minimap (M)</span></label>
     <div class="row" style="margin-top:14px">
-      <button class="btn" id="resumeBtn">▶ Resume</button>
-      <button class="btn alt" id="saveBtn">💾 Save Game</button>
-      <button class="btn red" id="resetBtn">Reset Save</button>
+      <button class="btn" id="resumeBtn" data-i18n="pause.resume">▶ Resume</button>
+      <button class="btn alt" id="saveBtn" data-i18n="pause.save">💾 Save Game</button>
+      <button class="btn red" id="resetBtn" data-i18n="pause.reset">Reset Save</button>
     </div>
   </div>
 </div>
 
 <div class="overlay" id="terminalOverlay">
   <div class="card">
-    <h1>🖥 Store Terminal <span id="termCash" class="money" style="float:right;font-size:20px"></span></h1>
+    <h1><span data-i18n="term.title">🖥 Store Terminal</span> <span id="termCash" class="money termCash"></span></h1>
     <div class="tabs">
-      <div class="tab active" data-tab="stock">📦 Order Stock</div>
-      <div class="tab" data-tab="licenses">📜 Licenses</div>
-      <div class="tab" data-tab="build">🔨 Build / Furniture</div>
-      <div class="tab" data-tab="staff">👥 Staff</div>
-      <div class="tab" data-tab="custom">🎨 Customize</div>
+      <div class="tab active" data-tab="stock" data-i18n="tab.stock">📦 Order Stock</div>
+      <div class="tab" data-tab="licenses" data-i18n="tab.licenses">📜 Licenses</div>
+      <div class="tab" data-tab="build" data-i18n="tab.build">🔨 Build / Furniture</div>
+      <div class="tab" data-tab="pricing" data-i18n="tab.pricing">💲 Pricing</div>
+      <div class="tab" data-tab="staff" data-i18n="tab.staff">👥 Staff</div>
+      <div class="tab" data-tab="custom" data-i18n="tab.custom">🎨 Customize</div>
     </div>
     <div id="tabContent"></div>
-    <div class="row" style="margin-top:18px"><button class="btn gray" id="termClose">Close (Esc)</button></div>
+    <div class="row" style="margin-top:18px"><button class="btn gray" id="termClose" data-i18n="term.close">Close (Esc)</button></div>
   </div>
 </div>
 
 <div class="overlay" id="checkoutOverlay">
   <div class="card" style="width:min(520px,94vw)">
-    <h1>🧾 Checkout</h1>
+    <h1 data-i18n="co.title">🧾 Checkout</h1>
     <div id="checkoutBody"></div>
   </div>
 </div>
 
 <div class="overlay" id="summaryOverlay">
   <div class="card" style="width:min(560px,94vw)">
-    <h1>🌙 End of Day <span id="sumDay" style="color:#ffe08a"></span></h1>
+    <h1><span data-i18n="sum.title">🌙 End of Day</span> <span id="sumDay" style="color:#ffe08a"></span></h1>
     <div id="summaryBody"></div>
-    <div class="row" style="margin-top:18px"><button class="btn" id="nextDayBtn">☀ Start Next Day</button></div>
+    <div class="row" style="margin-top:18px"><button class="btn" id="nextDayBtn" data-i18n="sum.next">☀ Start Next Day</button></div>
   </div>
 </div>
 
