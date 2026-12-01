@@ -15,7 +15,7 @@ import { updateStaff, resetStaffTimers } from '../entities/Staff.js';
 import UIManager from '../ui/UIManager.js';
 import CheckoutSystem from '../systems/CheckoutSystem.js';
 import { findInteract, interact, updatePrompt } from '../systems/Interaction.js';
-import { spawnDelivery } from '../systems/DeliverySystem.js';
+import { spawnDelivery, createBox, convertToTrash, showBeacon } from '../systems/DeliverySystem.js';
 import { fluctuatePrices, wages } from '../systems/EconomySystem.js';
 
 export default class Game {
@@ -70,7 +70,8 @@ export default class Game {
       this.runtime.shelves.push({ ...shd, group });
     }
     this.world.rebuildColliders();
-    spawnDelivery(this);
+    if (Array.isArray(this.state.boxes)) this.restoreBoxes(this.state.boxes);
+    else spawnDelivery(this);
     this.lastAutosave = performance.now();
     document.getElementById('loading').style.display = 'none';
     this.ui.updateHUD();
@@ -153,7 +154,29 @@ export default class Game {
     });
   }
 
+  // Boxes live in the save so reloading can't summon a free delivery.
+  serializeBoxes() {
+    return this.runtime.boxes.map(b => {
+      const held = b === this.runtime.carried;
+      const p = held ? this.player.pos : b.group.position;
+      return {
+        productId: b.productId, qty: b.qty, trash: b.trash,
+        x: p.x, z: p.z, rotY: held ? this.player.yaw : b.group.rotation.y
+      };
+    });
+  }
+
+  restoreBoxes(list) {
+    for (const d of list) {
+      const box = createBox(this, d.productId, d.qty, new THREE.Vector3(d.x, 0, d.z));
+      box.group.rotation.y = d.rotY || 0;
+      if (d.trash) convertToTrash(this, box);
+    }
+    if (this.runtime.boxes.length) showBeacon(this);
+  }
+
   save(showToast = false) {
+    this.state.boxes = this.serializeBoxes();
     if (saveGame(this.state) && showToast) this.ui.toast('💾 Game saved');
   }
 

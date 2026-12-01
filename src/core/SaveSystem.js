@@ -19,7 +19,8 @@ export function defaultState() {
     staff: { restocker: false, cashier: false },
     sensitivity: 0.0008,
     clock: 0,
-    lifetimeRevenue: 0
+    lifetimeRevenue: 0,
+    boxes: null // null = today's delivery not spawned yet; array = saved boxes
   };
 }
 
@@ -38,6 +39,9 @@ function migrate(data) {
     spot: Number.isFinite(s.spot) ? s.spot : i,
     fridge: !!s.fridge
   }));
+  migrated.boxes = Array.isArray(data.boxes)
+    ? data.boxes.filter(b => b && PRODUCTS[b.productId] && Number.isFinite(b.x) && Number.isFinite(b.z))
+    : null;
   return migrated;
 }
 
