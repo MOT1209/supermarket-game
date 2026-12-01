@@ -108,6 +108,14 @@ export default class AudioManager {
   schedule() {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const out = this.musicGain;
+    // If the timer fired late (e.g. a throttled background tab), skip the steps whose
+    // time has passed instead of playing them all at once.
+    const behind = this.ctx.currentTime - this.nextTime;
+    if (behind > 0) {
+      const missed = Math.ceil(behind / EIGHTH);
+      this.step += missed;
+      this.nextTime += missed * EIGHTH;
+    }
     while (this.nextTime < this.ctx.currentTime + LOOKAHEAD) {
       const bar = Math.floor(this.step / 8) % CHORDS.length;
       const pos = this.step % 8;

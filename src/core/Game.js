@@ -123,6 +123,9 @@ export default class Game {
     if (this.mode === 'playing') {
       this.player.update(dt);
       this.updateClock(dt);
+    }
+    // updateClock may have closed the store; nothing should change after the report.
+    if (this.mode === 'playing') {
       updateCustomers(this, dt);
       updateStaff(this, dt);
       updateFreshness(this, dt);
@@ -257,6 +260,7 @@ export default class Game {
     if (this.mode === 'summary') return;
     this.mode = 'summary';
     this.input.exitLock();
+    checkObjectives(this); // settle goals finished since the last poll, before the report
     const { paid: wage, quit } = payWages(this);
     const st = this.runtime.stats;
     const goals = this.state.objectives || [];
