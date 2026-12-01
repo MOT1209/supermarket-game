@@ -2,6 +2,17 @@ import { clamp } from '../utils/math.js';
 
 import TouchControls, { isTouchDevice } from './TouchControls.js';
 
+// Name keys by their physical position (e.code), so WASD / E / Q / M work on any
+// keyboard layout. With an Arabic layout, e.key for the W key is "ص", not "w".
+function keyName(e) {
+  const c = e.code || '';
+  if (c.startsWith('Key')) return c.slice(3).toLowerCase();       // KeyW -> w
+  if (c.startsWith('Arrow')) return c.toLowerCase();               // ArrowUp -> arrowup
+  if (c === 'ShiftLeft' || c === 'ShiftRight') return 'shift';
+  if (c === 'Escape') return 'escape';
+  return (e.key || '').toLowerCase();                              // older browsers / no code
+}
+
 export default class Input {
   constructor(game) {
     this.game = game;
@@ -24,14 +35,14 @@ export default class Input {
 
   attach() {
     addEventListener('keydown', e => {
-      const k = e.key.toLowerCase();
+      const k = keyName(e);
       this.keys[k] = true;
       if (k === 'escape') this.game.onEscape();
       if (k === 'e' && this.game.mode === 'playing') this.game.onInteract();
       if (k === 'q' && this.game.mode === 'playing') this.game.onDrop();
       if (k === 'm' && this.game.mode === 'playing') this.game.minimap.toggle();
     });
-    addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
+    addEventListener('keyup', e => { this.keys[keyName(e)] = false; });
     addEventListener('blur', () => { this.keys = {}; });
     addEventListener('mousemove', e => {
       if (document.pointerLockElement !== this.game.renderer.domElement || this.game.mode !== 'playing') return;
