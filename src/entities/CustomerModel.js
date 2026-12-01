@@ -1,7 +1,36 @@
 import * as THREE from 'three';
-import { pick, rand } from '../utils/math.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { pick } from '../utils/math.js';
 
-const custMat = color => new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.02 });
+// Parts are built with a colour tag, then baked into one vertex-coloured mesh per
+// moving piece (body, each arm, each leg, basket). Every shopper shares this material.
+export const CUSTOMER_MATERIAL = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: 0.82, metalness: 0.02
+});
+const custMat = color => ({ partColor: color });
+const _c = new THREE.Color();
+
+function bake(container) {
+  const parts = container.children.filter(o => o.isMesh);
+  if (!parts.length) return;
+  let geos = parts.map(m => {
+    m.updateMatrix();
+    const g = m.geometry.clone().applyMatrix4(m.matrix);
+    m.geometry.dispose();
+    _c.set(m.material.partColor);
+    const n = g.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  });
+  if (geos.some(g => !g.index)) geos = geos.map(g => (g.index ? g.toNonIndexed() : g));
+  const merged = mergeGeometries(geos);
+  geos.forEach(g => g.dispose());
+  parts.forEach(m => container.remove(m));
+  const mesh = new THREE.Mesh(merged, CUSTOMER_MATERIAL);
+  mesh.castShadow = true;
+  container.add(mesh);
+}
 
 // Fully procedural shopper model: face, hair, accessories, articulated arms/legs, optional basket.
 export function makeCustomerModel() {
@@ -106,7 +135,9 @@ export function makeCustomerModel() {
   };
   const legL = makeLeg(-1), legR = makeLeg(1);
 
-  rig.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const pieces = [];
+  rig.traverse(o => { if (o.isGroup || o === rig) pieces.push(o); });
+  pieces.forEach(bake);
   return { root, rig, armL, armR, legL, legR };
 }
 

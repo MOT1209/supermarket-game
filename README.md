@@ -39,7 +39,7 @@ npm run preview
 5. Use the **Store Terminal** to order stock, buy licenses, build shelves/fridges, expand the store, hire staff and rename the store sign.
 6. The day runs 8:00 AM → 9:00 PM. At closing, review the daily report and start the next day with fresh prices and deliveries.
 
-Progress auto-saves to `localStorage`; use the pause menu to save manually, adjust mouse sensitivity or reset progress.
+Progress auto-saves to `localStorage`; use the pause menu to save manually, adjust mouse sensitivity, pick a graphics quality (Low / Medium / High), show an FPS counter or reset progress. If the game lags, try **Low** quality first: it turns off shadows and renders at 1× pixel ratio.
 
 ## Project structure
 

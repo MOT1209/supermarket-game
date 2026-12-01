@@ -5,9 +5,13 @@ import { emojiTexture } from '../utils/textures.js';
 import { makeCustomerModel, animateCustomer } from './CustomerModel.js';
 import { refreshShelfVisual } from '../world/ShelfFactory.js';
 
+// Emoji textures are cached and shared; customers only own their sprite material.
+const emojiCache = {};
+const emojiTex = e => emojiCache[e] || (emojiCache[e] = emojiTexture(e));
+
 function makeEmoji() {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: emojiTexture('😊'), transparent: true, depthTest: false
+    map: emojiTex('😊'), transparent: true, depthTest: false
   }));
   s.scale.set(0.9, 0.9, 1);
   s.position.y = 2.5;
@@ -15,22 +19,17 @@ function makeEmoji() {
   return s;
 }
 
+// Frees per-customer GPU data. Shared materials/textures (customer body,
+// emoji cache) are left alone.
 function disposeGroup(group) {
   group.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
-    if (o.material) {
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach(m => {
-        if (m.map) m.map.dispose();
-        m.dispose();
-      });
-    }
+    if (o.geometry && !o.isSprite) o.geometry.dispose();
+    if (o.isSprite) o.material.dispose();
   });
 }
 
 export function showEmoji(c, emoji, sec = 2.2) {
-  c.emoji.material.map.dispose();
-  c.emoji.material.map = emojiTexture(emoji);
+  c.emoji.material.map = emojiTex(emoji);
   c.emoji.material.needsUpdate = true;
   c.emoji.visible = true;
   c.emojiTimer = sec;

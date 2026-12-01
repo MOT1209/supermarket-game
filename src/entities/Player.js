@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { clamp } from '../utils/math.js';
 
+const _dir = new THREE.Vector3();
+const HOLD_DROP = new THREE.Vector3(0, -0.5, 0);
+
 export default class Player {
   constructor(game) {
     this.game = game;
@@ -38,8 +41,8 @@ export default class Player {
 
     const carried = this.game.runtime.carried;
     if (carried) {
-      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.game.camera.quaternion).multiplyScalar(1.3);
-      carried.group.position.copy(this.game.camera.position).add(dir).add(new THREE.Vector3(0, -0.5, 0));
+      _dir.set(0, 0, -1).applyQuaternion(this.game.camera.quaternion).multiplyScalar(1.3);
+      carried.group.position.copy(this.game.camera.position).add(_dir).add(HOLD_DROP);
       carried.group.rotation.set(0, this.yaw, 0);
     }
   }
