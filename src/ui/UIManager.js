@@ -7,7 +7,7 @@ import PauseUI from './PauseUI.js';
 
 const IDs = [
   'loading', 'hud', 'prompt', 'cashText', 'timeText', 'clockBox', 'carry', 'msg',
-  'startOverlay', 'pauseOverlay', 'terminalOverlay', 'checkoutOverlay', 'summaryOverlay',
+  'startOverlay', 'pauseOverlay', 'terminalOverlay', 'checkoutOverlay', 'summaryOverlay', 'confirmOverlay',
   'tabContent', 'sensVal', 'repText', 'repBox', 'goalList', 'termCash', 'checkoutBody', 'summaryBody', 'sumDay'
 ];
 
@@ -32,15 +32,16 @@ export default class UIManager {
       g.input.requestLock();
     };
     document.getElementById('newGameBtn').onclick = () => {
-      if (confirm(t('confirm.newGame'))) g.newGame();
+      this.askConfirm(t('confirm.newGame'), () => g.newGame());
     };
     document.getElementById('resumeBtn').onclick = () => {
       this.hideAll(); g.mode = 'playing'; g.input.requestLock();
     };
     document.getElementById('saveBtn').onclick = () => g.save(true);
     document.getElementById('resetBtn').onclick = () => {
-      if (confirm(t('confirm.reset'))) g.newGame();
+      this.askConfirm(t('confirm.reset'), () => g.newGame());
     };
+    document.getElementById('confirmNo').onclick = () => this.hide('confirm');
     document.getElementById('closeBtn').onclick = () => { if (g.mode === 'playing') g.closeStore(); };
     document.getElementById('termClose').onclick = () => this.closeTerminal();
     document.getElementById('nextDayBtn').onclick = () => this.summary.nextDay();
@@ -66,6 +67,13 @@ export default class UIManager {
 
   hideAll() {
     for (const key of ['start', 'pause', 'terminal', 'checkout', 'summary']) this.hide(key);
+  }
+
+  // In-page yes/no dialog: browser confirm() is blocked in embedded frames.
+  askConfirm(text, onYes) {
+    document.getElementById('confirmText').textContent = text;
+    document.getElementById('confirmYes').onclick = () => { this.hide('confirm'); onYes(); };
+    this.show('confirm');
   }
 
   showPauseSettings() { this.show('pause'); this.pause.refresh(); }

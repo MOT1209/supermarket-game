@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
-<title>FRESH MART v2.0 — 3D Supermarket Simulator</title>
+<title>Fresh Mart</title>
 </head>
 <body>
 <div id="app"></div>
@@ -102,6 +102,16 @@
     <h1><span data-i18n="sum.title">🌙 End of Day</span> <span id="sumDay" style="color:#ffe08a"></span></h1>
     <div id="summaryBody"></div>
     <div class="row" style="margin-top:18px"><button class="btn" id="nextDayBtn" data-i18n="sum.next">☀ Start Next Day</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="confirmOverlay">
+  <div class="card" style="width:min(420px,94vw)">
+    <p id="confirmText"></p>
+    <div class="row" style="margin-top:16px">
+      <button class="btn red" id="confirmYes" data-i18n="confirm.yes">Yes, erase</button>
+      <button class="btn gray" id="confirmNo" data-i18n="confirm.no">Cancel</button>
+    </div>
   </div>
 </div>
 

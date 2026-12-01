@@ -1,6 +1,6 @@
 // English strings. Keys are grouped by area; {name} marks a placeholder.
 export default {
-  'app.title': 'FRESH MART v2.0 — 3D Supermarket Simulator',
+  'app.title': 'Fresh Mart',
   'lang.switch': 'العربية',
 
   // HUD
@@ -36,6 +36,8 @@ export default {
   'start.new': '🗑 New Game',
   'confirm.newGame': 'Start a completely new game? Your current save will be erased.',
   'confirm.reset': 'Reset all saved progress?',
+  'confirm.yes': 'Yes, erase',
+  'confirm.no': 'Cancel',
   'loading': 'Loading FRESH MART…',
 
   // Pause / settings
