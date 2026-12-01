@@ -49,6 +49,13 @@
     <label>Mouse Sensitivity: <span id="sensVal">0.00080</span></label>
     <input type="range" id="sensSlider" min="20" max="200" value="80">
     <p class="small">Lower = slower, more precise camera. Default 0.0008.</p>
+    <label>Graphics Quality</label>
+    <select id="qualitySelect">
+      <option value="low">Low — no shadows, fastest</option>
+      <option value="medium">Medium — balanced</option>
+      <option value="high">High — soft shadows, sharpest</option>
+    </select>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="fpsToggle"> Show FPS counter</label>
     <div class="row" style="margin-top:14px">
       <button class="btn" id="resumeBtn">▶ Resume</button>
       <button class="btn alt" id="saveBtn">💾 Save Game</button>

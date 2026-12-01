@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+const NIGHT_SKY = new THREE.Color(0x0d1930);
+const DAY_SKY = new THREE.Color(0x9fd8ef);
+
 export default class Lighting {
   constructor(scene) {
     this.scene = scene;
@@ -27,7 +30,8 @@ export default class Lighting {
       fix.position.set(x, 4.85, z);
       scene.add(fix);
     }
-    scene.background = new THREE.Color(0x9fd8ef);
+    this.sky = DAY_SKY.clone();
+    scene.background = this.sky;
     scene.fog = new THREE.Fog(0x9fd8ef, 30, 70);
   }
 
@@ -35,9 +39,9 @@ export default class Lighting {
     const dayFactor = Math.max(0.08, Math.min(1, 1 - Math.max(0, progress - 0.72) / 0.28));
     this.sun.intensity = dayFactor * 1.8;
     this.ambient.intensity = 0.35 + dayFactor * 0.95;
-    const sky = new THREE.Color(0x0d1930).lerp(new THREE.Color(0x9fd8ef), dayFactor);
-    this.scene.background = sky;
-    this.scene.fog.color = sky;
+    // Reuse one Color instead of allocating two every frame.
+    this.sky.copy(NIGHT_SKY).lerp(DAY_SKY, dayFactor);
+    this.scene.fog.color.copy(this.sky);
     for (const l of this.interior) l.intensity = 0.35 + (1 - dayFactor) * 2.6;
   }
 }

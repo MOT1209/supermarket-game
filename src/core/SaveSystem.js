@@ -1,3 +1,4 @@
+import { DEFAULT_QUALITY, QUALITY } from './Quality.js';
 import { PRODUCTS, STARTING_SHELVES, SAVE_KEY, SHELF_CAPACITY, MAX_LEVEL } from '../data/products.js';
 
 export function defaultState() {
@@ -18,6 +19,8 @@ export function defaultState() {
     shelves,
     staff: { restocker: false, cashier: false },
     sensitivity: 0.0008,
+    quality: DEFAULT_QUALITY,
+    showFps: false,
     clock: 0,
     lifetimeRevenue: 0,
     boxes: null // null = today's delivery not spawned yet; array = saved boxes
@@ -40,6 +43,7 @@ function migrate(data) {
     fridge: !!s.fridge
   }));
   // Saves from before the cap may have paid for useless levels; clamp them.
+  if (!QUALITY[migrated.quality]) migrated.quality = DEFAULT_QUALITY;
   migrated.level = Math.min(Math.max(1, Number(migrated.level) || 1), MAX_LEVEL);
   migrated.boxes = Array.isArray(data.boxes)
     ? data.boxes.filter(b => b && PRODUCTS[b.productId] && Number.isFinite(b.x) && Number.isFinite(b.z))
@@ -58,9 +62,14 @@ export function loadGame() {
   }
 }
 
+let lastSaved = null;
+
 export function saveGame(state) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    const json = JSON.stringify(state);
+    if (json === lastSaved) return true; // nothing changed: skip the disk write
+    localStorage.setItem(SAVE_KEY, json);
+    lastSaved = json;
     return true;
   } catch (e) {
     console.warn('Save failed:', e);
@@ -69,5 +78,6 @@ export function saveGame(state) {
 }
 
 export function deleteSave() {
+  lastSaved = null;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
 }

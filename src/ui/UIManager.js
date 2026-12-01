@@ -65,8 +65,10 @@ export default class UIManager {
 
   setPrompt(text) {
     const p = this.el.prompt;
+    if (text === this._promptText) return;
+    this._promptText = text;
     if (!text) { p.style.opacity = 0; return; }
-    if (p.textContent !== text) p.textContent = text;
+    p.textContent = text;
     p.style.opacity = 1;
   }
 
@@ -74,12 +76,18 @@ export default class UIManager {
     this.el.cashText.textContent = money(this.game.state.cash);
   }
 
+  // Called every frame: only touch the DOM when the text actually changes.
   updateClock(text, day) {
+    if (text === this._clockText && day === this._clockDay) return;
+    this._clockText = text;
+    this._clockDay = day;
     this.el.timeText.textContent = text;
     if (this.el.clockBox.firstChild) this.el.clockBox.firstChild.textContent = `Day ${day}  |  `;
   }
 
   updateCarry(text) {
+    if (text === this._carryText) return;
+    this._carryText = text;
     const c = this.el.carry;
     if (!text) { c.style.opacity = 0; return; }
     c.textContent = text;

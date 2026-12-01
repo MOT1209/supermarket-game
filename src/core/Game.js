@@ -6,6 +6,7 @@ import { clamp, rounded } from '../utils/math.js';
 import { loadGame, saveGame, defaultState, deleteSave } from './SaveSystem.js';
 import AudioManager from './Audio.js';
 import Input from './Input.js';
+import { applyQuality, FpsMeter } from './Quality.js';
 import Lighting from '../world/Lighting.js';
 import StoreWorld from '../world/StoreWorld.js';
 import { createShelfMesh } from '../world/ShelfFactory.js';
@@ -27,9 +28,6 @@ export default class Game {
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setSize(innerWidth, innerHeight);
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     document.getElementById('app').appendChild(this.renderer.domElement);
@@ -53,12 +51,21 @@ export default class Game {
     this.ui = new UIManager(this);
     this.input = new Input(this);
     this.checkout = new CheckoutSystem(this);
+    this.fps = new FpsMeter();
+    this.fps.setVisible(!!this.state.showFps);
+    applyQuality(this, this.state.quality);
 
     addEventListener('resize', () => {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(innerWidth, innerHeight);
     });
+  }
+
+  setQuality(level) {
+    this.state.quality = level;
+    applyQuality(this, level);
+    this.save();
   }
 
   spot(i) { return SHELF_SPOTS[i]; }
@@ -83,6 +90,7 @@ export default class Game {
     requestAnimationFrame(t => this.animate(t));
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
+    this.fps.tick(dt);
 
     if (this.mode === 'playing') {
       this.player.update(dt);

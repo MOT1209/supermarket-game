@@ -43,3 +43,4 @@ input[type=range]{width:100%;accent-color:#4fc46a}
 .small{font-size:12px;opacity:.8}
 .badge{display:inline-block;background:#2b7a3d;border-radius:6px;padding:2px 8px;font-size:12px;margin-left:6px}
 #loading{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:#0a0f14;font-size:20px;color:#8ff0a4}
+#fps{position:fixed;top:10px;right:12px;z-index:20;background:rgba(0,0,0,.55);color:#8ff0a4;font:bold 13px/1 monospace;padding:5px 8px;border-radius:6px;pointer-events:none}

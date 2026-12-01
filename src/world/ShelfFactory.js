@@ -2,32 +2,60 @@ import * as THREE from 'three';
 import { PRODUCTS, SHELF_SPOTS } from '../data/products.js';
 import { labelTexture } from '../utils/textures.js';
 
-export function makeProductMesh(pid) {
+// One geometry + material per product type, shared by every shelf. Never disposed.
+const productParts = {};
+
+function productGeometry(shape) {
+  switch (shape) {
+    case 'carton': return new THREE.BoxGeometry(0.32, 0.44, 0.24);
+    case 'loaf':   return new THREE.BoxGeometry(0.4, 0.22, 0.24);
+    case 'sphere': return new THREE.SphereGeometry(0.16, 8, 8);
+    case 'bottle': return new THREE.CylinderGeometry(0.1, 0.1, 0.42, 10);
+    case 'can':    return new THREE.CylinderGeometry(0.12, 0.12, 0.34, 10);
+    case 'wedge':  return new THREE.BoxGeometry(0.34, 0.2, 0.3);
+    case 'bag':    return new THREE.BoxGeometry(0.34, 0.4, 0.12);
+    default:       return new THREE.BoxGeometry(0.3, 0.35, 0.25);
+  }
+}
+
+function getProductParts(pid) {
+  if (productParts[pid]) return productParts[pid];
   const p = PRODUCTS[pid];
-  const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.6 });
-  let m;
-  switch (p.shape) {
-    case 'carton': m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.24), mat); break;
-    case 'loaf':   m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.24), mat); break;
-    case 'sphere': m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), mat); break;
-    case 'bottle': m = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 10), mat); break;
-    case 'can':    m = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.34, 10), mat); break;
-    case 'wedge':  m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.3), mat); break;
-    case 'bag':    m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.12), mat); break;
-    default:       m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.35, 0.25), mat);
-  }
-  m.castShadow = true;
-  g.add(m);
+  const parts = [{
+    geo: productGeometry(p.shape),
+    mat: new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.6 }),
+    y: 0
+  }];
   if (p.shape === 'bottle' || p.shape === 'can') {
-    const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(p.shape === 'can' ? 0.12 : 0.06, p.shape === 'can' ? 0.12 : 0.06, 0.04, 8),
-      new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.5 })
-    );
-    cap.position.y = p.shape === 'can' ? 0.19 : 0.23;
-    g.add(cap);
+    const r = p.shape === 'can' ? 0.12 : 0.06;
+    parts.push({
+      geo: new THREE.CylinderGeometry(r, r, 0.04, 8),
+      mat: new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.5 }),
+      y: p.shape === 'can' ? 0.19 : 0.23
+    });
   }
-  return g;
+  return (productParts[pid] = parts);
+}
+
+const COLS = 4, ROWS = 3;
+const _m = new THREE.Matrix4();
+
+// Each shelf owns one InstancedMesh per product part (body, cap). Restocking only
+// changes the instance count, so nothing is allocated or leaked per pickup.
+function makeShelfProducts(pid, capacity) {
+  const group = new THREE.Group();
+  const max = Math.max(capacity, COLS * ROWS);
+  for (const part of getProductParts(pid)) {
+    const im = new THREE.InstancedMesh(part.geo, part.mat, max);
+    im.userData.offsetY = part.y;
+    im.count = 0;
+    // r160 caches the instanced bounding sphere once; with a changing count
+    // that cache goes stale, so skip culling (only one per shelf part).
+    im.frustumCulled = false;
+    im.raycast = () => {}; // the shelf frame is enough to aim at
+    group.add(im);
+  }
+  return group;
 }
 
 export const shelfPrompt = sh => `${PRODUCTS[sh.productId].name} shelf — ${sh.stock}/${sh.capacity}`;
@@ -37,19 +65,15 @@ export function refreshShelfVisual(spot, group, shd, game) {
   const sh = shd || found;
   const g = group || (found && found.group);
   if (!g || !sh) return;
-  const pc = g.userData.products;
-  while (pc.children.length) {
-    const c = pc.children.pop();
-    pc.remove(c);
-  }
-  const n = Math.min(sh.stock, sh.capacity);
-  let idx = 0;
-  for (let row = 0; row < 3 && idx < n; row++) {
-    for (let col = 0; col < 4 && idx < n; col++, idx++) {
-      const pm = makeProductMesh(sh.productId);
-      pm.position.set(-0.72 + col * 0.48, 0.42 + row * 0.7, 0);
-      pc.add(pm);
+  const n = Math.min(sh.stock, sh.capacity, COLS * ROWS);
+  for (const im of g.userData.products.children) {
+    for (let i = 0; i < n; i++) {
+      const col = i % COLS, row = Math.floor(i / COLS);
+      _m.makeTranslation(-0.72 + col * 0.48, 0.42 + row * 0.7 + im.userData.offsetY, 0);
+      im.setMatrixAt(i, _m);
     }
+    im.count = n;
+    im.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -87,7 +111,7 @@ export function createShelfMesh(shd, game) {
   );
   label.position.set(0, 2.62, 0.2);
   g.add(label);
-  g.userData.products = new THREE.Group();
+  g.userData.products = makeShelfProducts(shd.productId, shd.capacity);
   g.add(g.userData.products);
   game.scene.add(g);
   game.world.tagInteract(g, 'shelf', shelfPrompt(shd));
