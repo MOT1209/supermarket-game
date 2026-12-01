@@ -8,7 +8,8 @@ export function defaultState() {
   const prices = {}, trends = {};
   for (const k in PRODUCTS) { prices[k] = PRODUCTS[k].price; trends[k] = 0; }
   const shelves = STARTING_SHELVES.map((pid, i) => ({
-    productId: pid, stock: SHELF_CAPACITY, capacity: SHELF_CAPACITY, // open with full shelves spot: i, fridge: PRODUCTS[pid].cold
+    // New games open with full shelves.
+    productId: pid, stock: SHELF_CAPACITY, capacity: SHELF_CAPACITY, spot: i, fridge: PRODUCTS[pid].cold
   }));
   return {
     version: 2,
