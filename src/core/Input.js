@@ -14,6 +14,7 @@ export default class Input {
       if (k === 'escape') this.game.onEscape();
       if (k === 'e' && this.game.mode === 'playing') this.game.onInteract();
       if (k === 'q' && this.game.mode === 'playing') this.game.onDrop();
+      if (k === 'm' && this.game.mode === 'playing') this.game.minimap.toggle();
     });
     addEventListener('keyup', e => { this.keys[e.key.toLowerCase()] = false; });
     addEventListener('blur', () => { this.keys = {}; });

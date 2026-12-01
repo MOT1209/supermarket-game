@@ -59,4 +59,7 @@ export default {
   'sum.quit': "🚪 Quit (couldn't pay wages)",
   'staff.restocker': 'Restocker',
   'staff.cashier': 'Cashier',
+
+  'pause.fps': 'Show FPS counter',
+  'pause.map': 'Show minimap (M)',
 };

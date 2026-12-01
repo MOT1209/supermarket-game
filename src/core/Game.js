@@ -19,6 +19,7 @@ import Player from '../entities/Player.js';
 import { spawnCustomer, updateCustomers, clearCustomers } from '../entities/Customer.js';
 import { updateStaff, resetStaffTimers } from '../entities/Staff.js';
 import UIManager from '../ui/UIManager.js';
+import Minimap from '../ui/Minimap.js';
 import CheckoutSystem from '../systems/CheckoutSystem.js';
 import { findInteract, interact, updatePrompt } from '../systems/Interaction.js';
 import { spawnDelivery, createBox, convertToTrash, showBeacon } from '../systems/DeliverySystem.js';
@@ -56,6 +57,7 @@ export default class Game {
     this.ui = new UIManager(this);
     this.input = new Input(this);
     this.checkout = new CheckoutSystem(this);
+    this.minimap = new Minimap(this);
     this.fps = new FpsMeter();
     this.fps.setVisible(!!this.state.showFps);
     applyQuality(this, this.state.quality);
@@ -116,6 +118,7 @@ export default class Game {
       updatePrompt(this, findInteract(this));
     }
 
+    this.minimap.update(dt);
     this.world.updateBeacon(now / 1000);
     if (this.toastTimer > 0) {
       this.toastTimer -= dt;

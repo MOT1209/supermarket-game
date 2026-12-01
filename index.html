@@ -23,7 +23,7 @@
   <div class="panel" id="goals"><div class="goalTitle" data-i18n="goal.title">🎯 Today's goals</div><div id="goalList"></div></div>
   <div id="carry"></div>
   <div id="msg"></div>
-  <div id="hint">WASD move · Shift sprint · Mouse look · E interact · Q drop box · Esc pause<br>Terminal: plan your store · Deliveries arrive out front</div>
+  <div id="hint">WASD move · Shift sprint · Mouse look · E interact · Q drop box · M map · Esc pause<br>Terminal: plan your store · Deliveries arrive out front</div>
 </div>
 
 <div class="overlay show" id="startOverlay">
@@ -57,7 +57,8 @@
       <option value="medium">Medium — balanced</option>
       <option value="high">High — soft shadows, sharpest</option>
     </select>
-    <label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="fpsToggle"> Show FPS counter</label>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="fpsToggle"> <span data-i18n="pause.fps">Show FPS counter</span></label>
+    <label style="display:flex;align-items:center;gap:8px;margin-top:6px"><input type="checkbox" id="mapToggle"> <span data-i18n="pause.map">Show minimap (M)</span></label>
     <div class="row" style="margin-top:14px">
       <button class="btn" id="resumeBtn">▶ Resume</button>
       <button class="btn alt" id="saveBtn">💾 Save Game</button>
