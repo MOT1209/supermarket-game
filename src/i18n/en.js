@@ -1,6 +1,9 @@
 // English strings. Keys are grouped by area; {name} marks a placeholder.
 export default {
   'hud.cash': 'Cash:',
+  'hud.close': 'Close Store',
+  'product.milk': 'Milk', 'product.bread': 'Bread', 'product.apple': 'Apples', 'product.water': 'Water',
+  'product.coffee': 'Coffee', 'product.cheese': 'Cheese', 'product.juice': 'Juice', 'product.snacks': 'Snacks',
   'hud.reputation': 'Reputation: {label}',
   'rep.excellent': 'Excellent', 'rep.good': 'Good', 'rep.ok': 'Okay', 'rep.poor': 'Poor', 'rep.bad': 'Terrible',
 
@@ -66,4 +69,7 @@ export default {
   'pause.music': 'Music volume',
   'pause.sfx': 'Sound effects volume',
   'pause.quality': 'Graphics Quality',
+
+  'hint.desktop': 'WASD move · Shift sprint · Mouse look · E interact · Q drop box · M map · Esc pause<br>Terminal: plan your store · Deliveries arrive out front',
+  'hint.touch': 'Left side: move (push to the edge to run) · Right side: look · E interact · Q drop · 🗺 map · ⏸ pause',
 };

@@ -153,6 +153,18 @@ export default class Game {
 
   onInteract() { interact(this); }
 
+  // Pause without pointer lock (touch devices); desktop pauses by releasing the mouse.
+  pause() {
+    if (this.mode !== 'playing') return;
+    if (this.input.touch) {
+      this.input.touch.reset();
+      this.mode = 'paused';
+      this.ui.showPauseSettings();
+    } else {
+      this.input.exitLock();
+    }
+  }
+
   onDrop() {
     const box = this.runtime.carried;
     if (!box) return;

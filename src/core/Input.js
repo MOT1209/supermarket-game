@@ -1,11 +1,26 @@
 import { clamp } from '../utils/math.js';
 
+import TouchControls, { isTouchDevice } from './TouchControls.js';
+
 export default class Input {
   constructor(game) {
     this.game = game;
     this.keys = {};
+    // Touch devices have no pointer lock: on-screen controls drive the game instead.
+    this.touch = isTouchDevice() ? new TouchControls(game) : null;
     this.attach();
   }
+
+  // Combined movement from keys and the touch joystick: x = strafe, y = forward(-)/back(+).
+  moveAxis(out) {
+    const k = this.keys;
+    out.x = (k['d'] || k['arrowright'] ? 1 : 0) - (k['a'] || k['arrowleft'] ? 1 : 0);
+    out.y = (k['s'] || k['arrowdown'] ? 1 : 0) - (k['w'] || k['arrowup'] ? 1 : 0);
+    if (this.touch) { out.x += this.touch.move.x; out.y += this.touch.move.y; }
+    return out;
+  }
+
+  get sprinting() { return !!this.keys['shift'] || (this.touch ? this.touch.sprint : false); }
 
   attach() {
     addEventListener('keydown', e => {
@@ -43,7 +58,7 @@ export default class Input {
   }
 
   requestLock() {
-    if (this.game.mode !== 'playing') return;
+    if (this.game.mode !== 'playing' || this.touch) return;
     const el = this.game.renderer.domElement;
     if (el.requestPointerLock) {
       const r = el.requestPointerLock();
@@ -52,6 +67,7 @@ export default class Input {
   }
 
   exitLock() {
+    if (this.touch) this.touch.reset();
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
