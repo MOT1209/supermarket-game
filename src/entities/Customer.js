@@ -121,7 +121,7 @@ function moveToward(c, tx, tz, speed, dt) {
   return false;
 }
 
-export const basketTotal = (game, c) => rounded(c.basket.reduce((t, pid) => t + sellPrice(pid, game.state), 0));
+export const basketTotal = (game, c) => rounded(c.basket.reduce((sum, pid) => sum + sellPrice(pid, game.state), 0));
 
 export function clearCustomers(game) {
   for (const c of game.runtime.customers) removeCustomer(game, c);
@@ -264,9 +264,9 @@ export function updateCustomers(game, dt) {
         }
       }
     } else if (c.state === 'toShelf') {
-      const t = c.browseTarget;
-      if (moveToward(c, t[0], t[1], 1.9, dt)) {
-        const sh = runtime.shelves.find(s => s === t[2]);
+      const target = c.browseTarget;
+      if (moveToward(c, target[0], target[1], 1.9, dt)) {
+        const sh = runtime.shelves.find(s => s === target[2]);
         if (sh && sh.stock > 0) {
           sh.stock--;
           refreshShelfVisual(sh.spot, sh.group, sh, game);

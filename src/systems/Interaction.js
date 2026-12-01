@@ -4,7 +4,7 @@ import { rounded } from '../utils/math.js';
 import { shelfPrompt, refreshShelfVisual } from '../world/ShelfFactory.js';
 import { convertToTrash, removeBox, updateBoxLabel } from './DeliverySystem.js';
 import { waitingCustomer, catchThief } from '../entities/Customer.js';
-import { t } from '../i18n/i18n.js';
+import { t, productName } from '../i18n/i18n.js';
 import { cleanSpill } from './Events.js';
 
 const raycaster = new THREE.Raycaster();
@@ -42,7 +42,7 @@ export function interact(game) {
   if (it.type === 'register') {
     const c = waitingCustomer(game);
     if (c) game.checkout.open(c);
-    else game.ui.toast('No customer waiting');
+    else game.ui.toast(t('toast.noCustomer'));
     return;
   }
 
@@ -55,17 +55,17 @@ export function interact(game) {
       game.runtime.stats.recycle += RECYCLE_BONUS;
       game.runtime.stats.recycled++;
       game.audio.play('coin');
-      game.ui.toast(`♻ +$${RECYCLE_BONUS.toFixed(2)} recycling bonus`);
+      game.ui.toast(t('toast.recycled', { amount: RECYCLE_BONUS.toFixed(2) }));
       game.ui.updateHUD();
       game.save();
     } else {
-      game.ui.toast('Bring empty trash boxes here');
+      game.ui.toast(t('toast.bringTrash'));
     }
     return;
   }
 
   if (it.type === 'box') {
-    if (game.runtime.carried) { game.ui.toast('Hands full'); return; }
+    if (game.runtime.carried) { game.ui.toast(t('toast.handsFull')); return; }
     const b = game.runtime.boxes.find(x => x.group === o);
     if (!b) return;
     game.runtime.carried = b;
@@ -82,11 +82,11 @@ export function interact(game) {
     const carried = game.runtime.carried;
     if (carried && !carried.trash) {
       if (carried.productId !== sh.productId) {
-        game.ui.toast('Wrong product for this shelf');
+        game.ui.toast(t('toast.wrongShelf'));
         return;
       }
       const add = Math.min(carried.qty, sh.capacity - sh.stock);
-      if (add <= 0) { game.ui.toast('Shelf is full'); return; }
+      if (add <= 0) { game.ui.toast(t('toast.shelfFull')); return; }
       sh.stock += add;
       carried.qty -= add;
       game.runtime.stats.stocked += add;
@@ -95,16 +95,16 @@ export function interact(game) {
       game.audio.play('place');
       if (carried.qty <= 0) {
         convertToTrash(game, carried);
-        game.ui.toast('Box empty — take to dumpster');
+        game.ui.toast(t('toast.boxEmpty'));
       } else {
         updateBoxLabel(game, carried);
-        game.ui.toast(`Stocked ${add} ${PRODUCTS[carried.productId].name}`);
+        game.ui.toast(t('toast.stocked', { n: add, name: productName(carried.productId) }));
       }
       game.save();
     } else if (carried && carried.trash) {
-      game.ui.toast('Take trash to the dumpster');
+      game.ui.toast(t('toast.takeTrash'));
     } else {
-      game.ui.toast(`${PRODUCTS[sh.productId].name}: ${sh.stock}/${sh.capacity}`);
+      game.ui.toast(t('toast.shelfInfo', { name: productName(sh.productId), stock: sh.stock, cap: sh.capacity }));
     }
     updatePrompt(game, o);
   }
@@ -121,7 +121,7 @@ export function updatePrompt(game, o) {
     if (sh) txt = shelfPrompt(sh);
   } else if (o.userData.interact.type === 'box') {
     const b = game.runtime.boxes.find(x => x.group === o);
-    if (b) txt = b.trash ? 'Empty box — carry to dumpster' : `${PRODUCTS[b.productId].name} box (${b.qty}) — E to pick up`;
+    if (b) txt = b.trash ? t('prompt.trashBox') : t('prompt.box', { name: productName(b.productId), qty: b.qty });
   }
   game.ui.setPrompt(`[E] ${txt}`);
 }

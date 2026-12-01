@@ -9,12 +9,12 @@ import { t, productName } from '../i18n/i18n.js';
 
 export function orderBox(game, pid) {
   const cost = rounded(game.state.prices[pid] * BOX_COST_MULTIPLIER);
-  if (game.state.cash < cost) { game.ui.toast('Not enough cash'); game.audio.play('error'); return; }
+  if (game.state.cash < cost) { game.ui.toast(t('toast.noCash')); game.audio.play('error'); return; }
   game.state.cash = rounded(game.state.cash - cost);
   game.runtime.stats.stockCost += cost;
   spawnOneBox(game, pid);
   game.audio.play('cash');
-  game.ui.toast(`Ordered ${PRODUCTS[pid].name} box`);
+  game.ui.toast(t('toast.ordered', { name: productName(pid) }));
   game.ui.updateHUD();
   game.save();
 }
@@ -22,14 +22,14 @@ export function orderBox(game, pid) {
 export function buyLicense(game, id) {
   const l = LICENSES.find(x => x.id === id);
   if (!l || game.state.licenses.includes(id)) return;
-  if (game.state.cash < l.cost) { game.ui.toast('Not enough cash'); return; }
+  if (game.state.cash < l.cost) { game.ui.toast(t('toast.noCash')); return; }
   game.state.cash = rounded(game.state.cash - l.cost);
   game.state.licenses.push(id);
-  let msg = `${l.name} unlocked!`;
+  let msg = t('toast.licenseUnlocked', { name: productName(l.product) });
   if (game.state.shelves.length < maxSpots(game.state.level)) {
     addShelf(game, l.product, PRODUCTS[l.product].cold);
   } else {
-    msg += ' Buy a shelf to display it.';
+    msg += ' ' + t('toast.licenseNoRoom');
   }
   game.audio.play('success');
   game.ui.toast(msg);
@@ -53,9 +53,9 @@ export function addShelf(game, pid, fridge) {
 export function buyFurniture(game, type) {
   const cost = type === 'shelf' ? 150 : 280;
   if (game.state.shelves.length >= maxSpots(game.state.level)) {
-    game.ui.toast('Expand your store first'); return;
+    game.ui.toast(t('toast.expandFirst')); return;
   }
-  if (game.state.cash < cost) { game.ui.toast('Not enough cash'); return; }
+  if (game.state.cash < cost) { game.ui.toast(t('toast.noCash')); return; }
   const sel = document.getElementById('newShelfProduct');
   const requested = sel ? sel.value : 'milk';
   const pid = PRODUCTS[requested] && (!PRODUCTS[requested].license || game.state.licenses.includes(PRODUCTS[requested].license))
@@ -72,23 +72,23 @@ export function buyFurniture(game, type) {
 }
 
 export function expandStore(game) {
-  if (game.state.level >= MAX_LEVEL) { game.ui.toast('Store is already fully expanded'); return; }
+  if (game.state.level >= MAX_LEVEL) { game.ui.toast(t('toast.maxLevel')); return; }
   const cost = 400 * game.state.level;
-  if (game.state.cash < cost) { game.ui.toast('Not enough cash'); return; }
+  if (game.state.cash < cost) { game.ui.toast(t('toast.noCash')); return; }
   game.state.cash = rounded(game.state.cash - cost);
   game.state.level++;
   game.audio.play('success');
-  game.ui.toast(`Store expanded to level ${game.state.level}!`);
+  game.ui.toast(t('toast.expanded', { level: game.state.level }));
   game.ui.updateHUD();
   game.save();
 }
 
 export function hire(game, role) {
   const wage = role === 'restocker' ? WAGE_RESTOCKER : WAGE_CASHIER;
-  if (game.state.cash < wage) { game.ui.toast('Not enough cash'); return; }
+  if (game.state.cash < wage) { game.ui.toast(t('toast.noCash')); return; }
   game.state.staff[role] = true;
   game.audio.play('success');
-  game.ui.toast('Staff hired!');
+  game.ui.toast(t('toast.hired'));
   game.save();
 }
 
@@ -96,7 +96,7 @@ export function setStoreName(game, name) {
   game.state.storeName = name;
   game.world.setStoreName(name);
   game.save();
-  game.ui.toast('Sign updated');
+  game.ui.toast(t('toast.signUpdated'));
 }
 
 export const SALE_CHANCE = 0.2;

@@ -3,7 +3,7 @@ import {
   SHELF_SPOTS, DAY_SECONDS, PRODUCTS, freshStats
 } from '../data/products.js';
 import { spawnRate } from '../systems/Reputation.js';
-import { t } from '../i18n/i18n.js';
+import { t, productName, setLang, detectLang, onLangChange } from '../i18n/i18n.js';
 import { updateFreshness } from '../systems/Freshness.js';
 import { updateEvents, clearSpills } from '../systems/Events.js';
 import { generateObjectives, checkObjectives, renderObjectives } from '../systems/Objectives.js';
@@ -14,7 +14,7 @@ import Input from './Input.js';
 import { applyQuality, FpsMeter } from './Quality.js';
 import Lighting from '../world/Lighting.js';
 import StoreWorld from '../world/StoreWorld.js';
-import { createShelfMesh } from '../world/ShelfFactory.js';
+import { createShelfMesh, relabelShelf } from '../world/ShelfFactory.js';
 import Player from '../entities/Player.js';
 import { spawnCustomer, updateCustomers, clearCustomers } from '../entities/Customer.js';
 import { updateStaff, resetStaffTimers } from '../entities/Staff.js';
@@ -22,7 +22,7 @@ import UIManager from '../ui/UIManager.js';
 import Minimap from '../ui/Minimap.js';
 import CheckoutSystem from '../systems/CheckoutSystem.js';
 import { findInteract, interact, updatePrompt } from '../systems/Interaction.js';
-import { spawnDelivery, createBox, convertToTrash, showBeacon } from '../systems/DeliverySystem.js';
+import { spawnDelivery, createBox, convertToTrash, showBeacon, updateBoxLabel } from '../systems/DeliverySystem.js';
 import { fluctuatePrices, payWages } from '../systems/EconomySystem.js';
 
 export default class Game {
@@ -43,6 +43,7 @@ export default class Game {
     this.camera.rotation.order = 'YXZ';
 
     this.state = loadGame() || defaultState();
+    setLang(this.state.lang || detectLang());
     this.runtime = {
       elapsed: this.state.clock || 0,
       stats: this.state.dayStats, // persisted, so a reload mid-day keeps today's numbers
@@ -70,6 +71,21 @@ export default class Game {
     });
   }
 
+  setLanguage(lang) {
+    this.state.lang = lang;
+    setLang(lang);
+    this.save();
+  }
+
+  // Everything drawn with text outside the DOM needs a refresh when the language changes.
+  onLanguageChanged() {
+    this.world.relabel();
+    this.runtime.shelves.forEach(relabelShelf);
+    this.runtime.boxes.forEach(b => updateBoxLabel(this, b));
+    this.ui.refreshTexts();
+    this.ui.updateGoals(renderObjectives(this));
+  }
+
   setQuality(level) {
     this.state.quality = level;
     applyQuality(this, level);
@@ -90,6 +106,7 @@ export default class Game {
     if (!this.state.objectives) generateObjectives(this);
     if (this.runtime.stats.repStart === null) this.runtime.stats.repStart = this.state.reputation;
     this.goalTimer = 0;
+    onLangChange(() => this.onLanguageChanged());
     this.lastAutosave = performance.now();
     document.getElementById('loading').style.display = 'none';
     this.ui.updateHUD();
@@ -127,8 +144,8 @@ export default class Game {
     }
     this.ui.updateCarry(this.runtime.carried
       ? (this.runtime.carried.trash
-        ? '♻ Carrying empty box (take to dumpster)'
-        : `📦 Carrying ${PRODUCTS[this.runtime.carried.productId].name} box (${this.runtime.carried.qty})`)
+        ? t('carry.trash')
+        : t('carry.box', { name: productName(this.runtime.carried.productId), qty: this.runtime.carried.qty }))
       : '');
     if (this.mode === 'playing' && now - this.lastAutosave > 20000) {
       this.lastAutosave = now;
@@ -140,14 +157,14 @@ export default class Game {
   updateClock(dt) {
     this.runtime.elapsed += dt;
     this.state.clock = this.runtime.elapsed;
-    const t = clamp(this.runtime.elapsed / DAY_SECONDS, 0, 1);
-    const minutes = 8 * 60 + t * 13 * 60;
+    const progress = clamp(this.runtime.elapsed / DAY_SECONDS, 0, 1);
+    const minutes = 8 * 60 + progress * 13 * 60;
     const h = Math.floor(minutes / 60), m = Math.floor(minutes % 60);
-    const ap = h >= 12 ? 'PM' : 'AM';
+    const ap = h >= 12 ? t('time.pm') : t('time.am');
     const hh = h % 12 || 12;
     this.ui.updateClock(`${hh}:${String(m).padStart(2, '0')} ${ap}`, this.state.day);
-    this.lighting.update(t);
-    if (t >= 1) this.closeStore();
+    this.lighting.update(progress);
+    if (progress >= 1) this.closeStore();
     else if (Math.random() < dt * spawnRate(this)) spawnCustomer(this);
   }
 
@@ -181,7 +198,7 @@ export default class Game {
     }
     if (!spot) {
       this.audio.play('error');
-      this.ui.toast('No room to drop the box here');
+      this.ui.toast(t('toast.noRoom'));
       return;
     }
     box.group.position.set(spot[0], 0, spot[1]);
@@ -189,7 +206,7 @@ export default class Game {
     this.world.interactables.push(box.group);
     this.runtime.carried = null;
     this.audio.play('place');
-    this.ui.toast('Box dropped');
+    this.ui.toast(t('toast.dropped'));
   }
 
   onEscape() {
@@ -228,7 +245,7 @@ export default class Game {
 
   save(showToast = false) {
     this.state.boxes = this.serializeBoxes();
-    if (saveGame(this.state) && showToast) this.ui.toast('💾 Game saved');
+    if (saveGame(this.state) && showToast) this.ui.toast(t('toast.saved'));
   }
 
   newGame() {

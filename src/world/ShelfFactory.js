@@ -111,14 +111,24 @@ export function createShelfMesh(shd, game) {
   }
   const label = new THREE.Mesh(
     new THREE.PlaneGeometry(1.8, 0.45),
-    new THREE.MeshBasicMaterial({ map: labelTexture(PRODUCTS[shd.productId].name, PRODUCTS[shd.productId].color) })
+    new THREE.MeshBasicMaterial({ map: labelTexture(productName(shd.productId), PRODUCTS[shd.productId].color) })
   );
   label.position.set(0, 2.62, 0.2);
   g.add(label);
+  g.userData.label = label;
   g.userData.products = makeShelfProducts(shd.productId, shd.capacity);
   g.add(g.userData.products);
   game.scene.add(g);
   game.world.tagInteract(g, 'shelf', shelfPrompt(shd));
   refreshShelfVisual(shd.spot, g, shd, game);
   return g;
+}
+
+// Redraw a shelf's 3D product label (after a language change).
+export function relabelShelf(sh) {
+  const label = sh.group.userData.label;
+  if (!label) return;
+  label.material.map.dispose();
+  label.material.map = labelTexture(productName(sh.productId), PRODUCTS[sh.productId].color);
+  label.material.needsUpdate = true;
 }

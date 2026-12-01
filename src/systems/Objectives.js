@@ -33,7 +33,9 @@ const progress = (game, o) => game.runtime.stats[TEMPLATES[o.type].stat] || 0;
 export function objectiveText(game, o) {
   const cur = Math.min(progress(game, o), o.target);
   const fmt = v => (o.type === 'revenue' ? '$' + Math.floor(v) : v);
-  return t('goal.' + o.type, { target: fmt(o.target) }) + ` (${fmt(cur)}/${fmt(o.target)})`;
+  // <bdi dir=ltr> keeps "$37/$42" in order inside Arabic text.
+  return t('goal.' + o.type, { target: `<bdi dir="ltr">${fmt(o.target)}</bdi>` })
+    + ` <bdi dir="ltr">(${fmt(cur)}/${fmt(o.target)})</bdi>`;
 }
 
 export function checkObjectives(game) {
@@ -54,6 +56,6 @@ export function checkObjectives(game) {
 export function renderObjectives(game) {
   const list = game.state.objectives || [];
   return list.map(o =>
-    `<div class="goal${o.done ? ' done' : ''}">${o.done ? '✅' : '⬜'} ${objectiveText(game, o)} <span class="money">+$${o.reward}</span></div>`
+    `<div class="goal${o.done ? ' done' : ''}">${o.done ? '✅' : '⬜'} ${objectiveText(game, o)} <bdi class="money" dir="ltr">+$${o.reward}</bdi></div>`
   ).join('');
 }

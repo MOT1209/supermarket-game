@@ -29,6 +29,7 @@ export function spawnSpill(game) {
   const g = new THREE.Group();
   const puddle = new THREE.Mesh(puddleGeo, puddleMat);
   puddle.rotation.x = -Math.PI / 2;
+  puddle.rotation.z = rand(0, Math.PI * 2); // vary the shape; also keeps aim rays off the fan's exact edges
   puddle.position.y = 0.015;
   puddle.scale.set(rand(0.8, 1.2), rand(0.7, 1.1), 1);
   const cone = new THREE.Mesh(coneGeo, coneMat);

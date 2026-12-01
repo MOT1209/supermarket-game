@@ -79,3 +79,14 @@ body.touch #fps{bottom:auto;top:110px}
   .card h1{font-size:22px}
   #hint{display:none}
 }
+/* Language / RTL */
+html[lang=ar] *{font-family:'Segoe UI',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic',Arial,sans-serif}
+.money,#cashText,#timeText{unicode-bidi:isolate}
+.money{direction:ltr;display:inline-block}
+label.check{display:flex;align-items:center;gap:8px;margin-top:6px}
+.termCash{float:right;font-size:20px}
+html[dir=rtl] .termCash{float:left}
+ul.basket{margin-inline-start:20px;line-height:1.7}
+html[dir=rtl] #hint{left:auto;right:14px}
+html[dir=rtl] .card p,html[dir=rtl] .card li{line-height:1.8}
+.stat b{unicode-bidi:isolate;direction:ltr}
