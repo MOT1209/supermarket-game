@@ -5,6 +5,7 @@ import { emojiTexture } from '../utils/textures.js';
 import { makeCustomerModel, animateCustomer } from './CustomerModel.js';
 import { refreshShelfVisual } from '../world/ShelfFactory.js';
 import { changeRep } from '../systems/Reputation.js';
+import { createBox } from '../systems/DeliverySystem.js';
 import { t } from '../i18n/i18n.js';
 
 export const PATIENCE_SECONDS = 40;
@@ -67,13 +68,29 @@ function removeCustomer(game, c) {
   game.world.interactables = game.world.interactables.filter(o => o !== c.group);
 }
 
-// Put a walked-out customer's items back on matching shelves where there is room.
+// Spots beside the register where returned items are boxed up when shelves are full.
+const RETURN_SPOTS = [[4.6, 9.6], [3.6, 9.6], [4.6, 10.6], [3.6, 10.6], [2.6, 9.6], [2.6, 10.6]];
+
+function returnSpot(game) {
+  const taken = game.runtime.boxes.map(b => b.group.position);
+  const free = RETURN_SPOTS.find(([x, z]) =>
+    !game.world.collides(x, z) && !taken.some(p => Math.hypot(p.x - x, p.z - z) < 0.8));
+  return free || RETURN_SPOTS[0];
+}
+
+// Put a walked-out customer's items back on matching shelves where there is room;
+// anything that doesn't fit goes into a returns box by the register, so no stock is lost.
 function restockBasket(game, c) {
+  const leftover = {};
   for (const pid of c.basket) {
     const sh = game.runtime.shelves.find(s => s.productId === pid && s.stock < s.capacity);
-    if (!sh) continue;
+    if (!sh) { leftover[pid] = (leftover[pid] || 0) + 1; continue; }
     sh.stock++;
     refreshShelfVisual(sh.spot, sh.group, sh, game);
+  }
+  for (const pid in leftover) {
+    const [x, z] = returnSpot(game);
+    createBox(game, pid, leftover[pid], new THREE.Vector3(x, 0, z));
   }
   c.basket = [];
   game.syncShelfData();
