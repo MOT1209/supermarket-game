@@ -25,8 +25,10 @@ export default class Player {
     this.vel.clampLength(0, 1);
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
-    const dx = (this.vel.x * cos - this.vel.z * sin) * speed * dt;
-    const dz = (this.vel.x * sin + this.vel.z * cos) * speed * dt;
+    // Rotate the input by the camera yaw (three.js Y rotation): forward is
+    // (-sin, -cos) and right is (cos, -sin), so W always walks where you look.
+    const dx = (this.vel.x * cos + this.vel.z * sin) * speed * dt;
+    const dz = (-this.vel.x * sin + this.vel.z * cos) * speed * dt;
     if (!this.game.world.collides(this.pos.x + dx, this.pos.z)) this.pos.x += dx;
     if (!this.game.world.collides(this.pos.x, this.pos.z + dz)) this.pos.z += dz;
     this.pos.x = clamp(this.pos.x, -16, 16);
