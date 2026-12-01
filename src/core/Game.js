@@ -51,6 +51,7 @@ export default class Game {
     };
 
     this.audio = new AudioManager();
+    this.audio.setVolumes(this.state.sfxVol, this.state.musicVol);
     this.lighting = new Lighting(this.scene);
     this.world = new StoreWorld(this);
     this.player = new Player(this);

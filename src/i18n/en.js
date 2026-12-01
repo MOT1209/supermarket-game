@@ -62,4 +62,8 @@ export default {
 
   'pause.fps': 'Show FPS counter',
   'pause.map': 'Show minimap (M)',
+
+  'pause.music': 'Music volume',
+  'pause.sfx': 'Sound effects volume',
+  'pause.quality': 'Graphics Quality',
 };

@@ -51,7 +51,11 @@
     <label>Mouse Sensitivity: <span id="sensVal">0.00080</span></label>
     <input type="range" id="sensSlider" min="20" max="200" value="80">
     <p class="small">Lower = slower, more precise camera. Default 0.0008.</p>
-    <label>Graphics Quality</label>
+    <label><span data-i18n="pause.music">Music volume</span>: <span id="musicVal"></span></label>
+    <input type="range" id="musicSlider" min="0" max="100" step="5">
+    <label><span data-i18n="pause.sfx">Sound effects volume</span>: <span id="sfxVal"></span></label>
+    <input type="range" id="sfxSlider" min="0" max="100" step="5">
+    <label data-i18n="pause.quality">Graphics Quality</label>
     <select id="qualitySelect">
       <option value="low">Low — no shadows, fastest</option>
       <option value="medium">Medium — balanced</option>
