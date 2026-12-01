@@ -114,6 +114,21 @@ test('packing then completing pays once and leaves the sale in history', () => {
   assert.equal(game.state.cash, cashAfter);
 });
 
+test('completing an online order adds its units to the product ledger', () => {
+  const game = makeGame();
+  const order = game.state.onlineOrders.available[0];
+  assert.equal(acceptOrder(game, order.id), true);
+  assert.equal(packActiveOrder(game), true);
+  assert.equal(completeActiveOrder(game), true);
+
+  const sales = game.runtime.stats.sales;
+  assert.equal(Object.keys(sales).length, order.items.length);
+  for (const item of order.items) {
+    assert.equal(sales[item.productId].units, item.qty);
+    assert.ok(sales[item.productId].revenue > 0);
+  }
+});
+
 test('cancelling or expiring returns reserved stock without paying a reward', () => {
   const game = makeGame();
   const order = game.state.onlineOrders.available[0];

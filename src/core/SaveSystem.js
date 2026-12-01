@@ -21,6 +21,7 @@ import {
 } from '../data/build.js';
 import { rounded } from '../utils/math.js';
 import { ACHIEVEMENT_IDS } from '../systems/Achievements.js';
+import { snapshotSales } from '../systems/Sales.js';
 
 function emptyOnlineOrders() {
   return { day: 0, nextId: 1, generated: false, available: [], active: null, history: [] };
@@ -118,7 +119,8 @@ function safeHistory(saved) {
         walkouts: Math.floor(safeNumber(r.walkouts, 0, 0, 1e9)),
         queueWalkouts: Math.floor(safeNumber(r.queueWalkouts, 0, 0, 1e9)),
         emptyShelf: Math.floor(safeNumber(r.emptyShelf, 0, 0, 1e9)),
-        overpriced: Math.floor(safeNumber(r.overpriced, 0, 0, 1e9))
+        overpriced: Math.floor(safeNumber(r.overpriced, 0, 0, 1e9)),
+        sales: snapshotSales(r.sales)
       };
       if (Number.isFinite(r.net)) row.net = rounded(safeNumber(r.net, 0, -1e15, 1e15));
       if (Number.isFinite(r.wages)) row.wages = safeNumber(r.wages, 0, 0, 1e12);

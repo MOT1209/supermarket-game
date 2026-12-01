@@ -1,6 +1,7 @@
 import { RECYCLE_BONUS } from '../data/products.js';
 import { rounded } from '../utils/math.js';
 import { reviewAverage } from './Reviews.js';
+import { snapshotSales } from './Sales.js';
 
 const sum = (rows, key) => rows.reduce((n, r) => n + (Number(r?.[key]) || 0), 0);
 const count = (value) => Math.max(0, Math.floor(Number(value) || 0));
@@ -20,6 +21,7 @@ export function dayRecord(state, stats, extra = {}) {
     queueWalkouts: count(stats.queueWalkouts),
     emptyShelf: count(stats.emptyShelf),
     overpriced: count(stats.overpriced),
+    sales: snapshotSales(stats.sales),
     ...extra
   };
 }

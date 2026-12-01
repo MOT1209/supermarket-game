@@ -95,7 +95,8 @@ export default class Game {
         walkouts: 0,
         queueWalkouts: 0,
         emptyShelf: 0,
-        priceRejections: {}
+        priceRejections: {},
+        sales: {}
       },
       shelves: [],
       fixtures: [],
@@ -482,7 +483,8 @@ export default class Game {
       walkouts: 0,
       queueWalkouts: 0,
       emptyShelf: 0,
-      priceRejections: {}
+      priceRejections: {},
+      sales: {}
     };
     clearCustomers(this);
     resetStaffTimers();

@@ -3,6 +3,7 @@ import { money, rounded } from '../utils/math.js';
 import { saleBreakdown, showEmoji, reindexQueue } from '../entities/Customer.js';
 import { currentSellPrice } from './Pricing.js';
 import { onHappyCustomer, onAngryCustomer } from './Reputation.js';
+import { recordBasketSale } from './Sales.js';
 import { pickBill, changeDue, isExactChange, isExactCardAmount } from './checkoutMath.js';
 
 export default class CheckoutSystem {
@@ -90,6 +91,7 @@ export default class CheckoutSystem {
       game.state.lifetimeRevenue = rounded(game.state.lifetimeRevenue + total);
       game.runtime.stats.revenue += total;
       game.runtime.stats.tips = rounded((game.runtime.stats.tips || 0) + tip);
+      recordBasketSale(game, c.basket);
       game.runtime.stats.happy++;
       onHappyCustomer(game);
       game.audio.play('success');

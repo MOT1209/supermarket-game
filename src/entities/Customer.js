@@ -9,6 +9,7 @@ import {
   addPriceRejections
 } from '../systems/Pricing.js';
 import { onHappyCustomer, onAngryCustomer } from '../systems/Reputation.js';
+import { recordBasketSale } from '../systems/Sales.js';
 import { cloneCharacter, loadModel } from '../utils/AssetLoader.js';
 import { refreshShelfVisual } from '../world/ShelfFactory.js';
 import {
@@ -279,6 +280,7 @@ export function doAutoCheckout(game, c) {
   game.state.lifetimeRevenue = rounded(game.state.lifetimeRevenue + total);
   game.runtime.stats.revenue += total;
   game.runtime.stats.tips = rounded((game.runtime.stats.tips || 0) + tip);
+  recordBasketSale(game, c.basket);
   game.runtime.stats.happy++;
   onHappyCustomer(game);
   showEmoji(c, '😊', 2);
