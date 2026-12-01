@@ -77,7 +77,6 @@ export default {
   'toast.handsFull': 'Hands full',
   'toast.wrongShelf': 'Wrong product for this shelf',
   'toast.shelfFull': 'Shelf is full',
-  'toast.boxEmpty': 'Box empty — take to dumpster',
   'toast.stocked': 'Stocked {n} {name}',
   'toast.takeTrash': 'Take trash to the dumpster',
   'toast.shelfInfo': '{name}: {stock}/{cap}',

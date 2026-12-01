@@ -93,13 +93,10 @@ export function interact(game) {
       refreshShelfVisual(sh.spot, sh.group, sh, game);
       game.syncShelfData();
       game.audio.play('place');
-      if (carried.qty <= 0) {
-        convertToTrash(game, carried);
-        game.ui.toast(t('toast.boxEmpty'));
-      } else {
-        updateBoxLabel(game, carried);
-        game.ui.toast(t('toast.stocked', { n: add, name: productName(carried.productId) }));
-      }
+      // The carry line already says "take it to the dumpster", so the toast just confirms the stocking.
+      game.ui.toast(t('toast.stocked', { n: add, name: productName(carried.productId) }));
+      if (carried.qty <= 0) convertToTrash(game, carried);
+      else updateBoxLabel(game, carried);
       game.save();
     } else if (carried && carried.trash) {
       game.ui.toast(t('toast.takeTrash'));

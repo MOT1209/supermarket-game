@@ -168,7 +168,8 @@ export default class Game {
     this.ui.updateClock(`${hh}:${String(m).padStart(2, '0')} ${ap}`, this.state.day);
     this.lighting.update(progress);
     if (progress >= 1) this.closeStore();
-    else if (Math.random() < dt * spawnRate(this)) spawnCustomer(this);
+    // Shoppers trickle in after opening and reach full rate about an hour in (9:00 AM).
+    else if (Math.random() < dt * spawnRate(this) * Math.min(1, 0.35 + progress / 0.077 * 0.65)) spawnCustomer(this);
   }
 
   onInteract() { interact(this); }
@@ -206,6 +207,7 @@ export default class Game {
     }
     box.group.position.set(spot[0], 0, spot[1]);
     box.group.rotation.set(0, this.player.yaw, 0);
+    box.group.scale.set(1, box.trash ? 0.35 : 1, 1); // back to full size once set down
     this.world.interactables.push(box.group);
     this.runtime.carried = null;
     this.audio.play('place');

@@ -74,7 +74,7 @@ body.touch #fps{bottom:auto;top:110px}
   #goals{top:52px;font-size:11px;max-width:52vw;padding:6px 9px}
   #minimap{top:52px;transform:scale(.62);transform-origin:top right}
   html[dir=rtl] #minimap{transform-origin:top left}
-  #msg{top:auto;bottom:120px;font-size:12px;max-width:90vw;white-space:normal;text-align:center}
+  #msg{top:auto;bottom:62px;font-size:12px;max-width:58vw;white-space:normal;text-align:center}
   #prompt{font-size:12px;max-width:80vw;white-space:normal;text-align:center}
   .card{padding:16px}
   .card h1{font-size:22px}

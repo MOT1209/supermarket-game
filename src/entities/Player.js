@@ -3,7 +3,9 @@ import { clamp } from '../utils/math.js';
 
 const _dir = new THREE.Vector3();
 const _axis = { x: 0, y: 0 };
-const HOLD_DROP = new THREE.Vector3(0, -0.5, 0);
+const HOLD_DROP = new THREE.Vector3(0, -1.0, 0); // box sits ~0.7m below eye level
+const HOLD_DIST = 0.95;
+const HOLD_SCALE = 0.75;
 
 export default class Player {
   constructor(game) {
@@ -43,9 +45,12 @@ export default class Player {
 
     const carried = this.game.runtime.carried;
     if (carried) {
-      _dir.set(0, 0, -1).applyQuaternion(this.game.camera.quaternion).multiplyScalar(1.3);
-      carried.group.position.copy(this.game.camera.position).add(_dir).add(HOLD_DROP);
+      // Hold it at waist height in front (ignoring pitch) and a little smaller, so it
+      // stays in view without covering the shelf you are stocking.
+      _dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)).multiplyScalar(HOLD_DIST);
+      carried.group.position.copy(this.pos).add(_dir).add(HOLD_DROP);
       carried.group.rotation.set(0, this.yaw, 0);
+      carried.group.scale.set(HOLD_SCALE, HOLD_SCALE * (carried.trash ? 0.35 : 1), HOLD_SCALE);
     }
   }
 }

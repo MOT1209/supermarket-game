@@ -77,7 +77,6 @@ export default {
   'toast.handsFull': 'يدك مشغولة',
   'toast.wrongShelf': 'هذا المنتج مو لهذا الرف',
   'toast.shelfFull': 'الرف مليان',
-  'toast.boxEmpty': 'الصندوق فضى — وديه للحاوية',
   'toast.stocked': 'عبّيت {n} {name}',
   'toast.takeTrash': 'ودّ الزبالة للحاوية',
   'toast.shelfInfo': '{name}: {stock}/{cap}',
