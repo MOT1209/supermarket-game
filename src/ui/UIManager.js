@@ -7,7 +7,7 @@ import PauseUI from './PauseUI.js';
 
 const IDs = [
   'loading', 'hud', 'prompt', 'cashText', 'timeText', 'clockBox', 'carry', 'msg',
-  'startOverlay', 'pauseOverlay', 'terminalOverlay', 'checkoutOverlay', 'summaryOverlay',
+  'startOverlay', 'pauseOverlay', 'terminalOverlay', 'checkoutOverlay', 'summaryOverlay', 'confirmOverlay',
   'tabContent', 'sensVal', 'repText', 'repBox', 'goalList', 'termCash', 'checkoutBody', 'summaryBody', 'sumDay'
 ];
 
@@ -32,14 +32,14 @@ export default class UIManager {
       g.input.requestLock();
     };
     document.getElementById('newGameBtn').onclick = () => {
-      if (confirm(t('confirm.newGame'))) g.newGame();
+      this.askConfirm(t('confirm.newGame'), () => g.newGame());
     };
     document.getElementById('resumeBtn').onclick = () => {
       this.hideAll(); g.mode = 'playing'; g.input.requestLock();
     };
     document.getElementById('saveBtn').onclick = () => g.save(true);
     document.getElementById('resetBtn').onclick = () => {
-      if (confirm(t('confirm.reset'))) g.newGame();
+      this.askConfirm(t('confirm.reset'), () => g.newGame());
     };
     document.getElementById('closeBtn').onclick = () => { if (g.mode === 'playing') g.closeStore(); };
     document.getElementById('termClose').onclick = () => this.closeTerminal();
@@ -66,6 +66,34 @@ export default class UIManager {
 
   hideAll() {
     for (const key of ['start', 'pause', 'terminal', 'checkout', 'summary']) this.hide(key);
+  }
+
+  // In-page yes/no dialog: browser confirm() is blocked in embedded frames.
+  // Focus moves to Cancel (the safe choice), Tab stays inside the dialog, Esc
+  // cancels, and focus returns to the button that opened it.
+  askConfirm(text, onYes) {
+    const yes = document.getElementById('confirmYes');
+    const no = document.getElementById('confirmNo');
+    const opener = document.activeElement;
+    const close = () => {
+      this.hide('confirm');
+      removeEventListener('keydown', onKey, true);
+      if (opener && opener.focus) opener.focus();
+    };
+    const onKey = e => {
+      // Capture listener on window runs before the game's own Escape handler; stop it there.
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      else if (e.key === 'Tab') {
+        e.preventDefault();
+        (document.activeElement === yes ? no : yes).focus();
+      }
+    };
+    document.getElementById('confirmText').textContent = text;
+    yes.onclick = () => { close(); onYes(); };
+    no.onclick = close;
+    addEventListener('keydown', onKey, true);
+    this.show('confirm');
+    no.focus();
   }
 
   showPauseSettings() { this.show('pause'); this.pause.refresh(); }
@@ -123,10 +151,10 @@ export default class UIManager {
     c.style.opacity = 1;
   }
 
-  toast(msg) {
+  toast(msg, seconds = 2.4) {
     this.el.msg.textContent = msg;
     this.el.msg.style.opacity = 1;
-    this.game.toastTimer = 2.4;
+    this.game.toastTimer = seconds;
   }
 
   openTerminal() {

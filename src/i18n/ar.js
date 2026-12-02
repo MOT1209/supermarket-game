@@ -1,6 +1,6 @@
 // النصوص العربية. نفس مفاتيح en.js، و {name} مكان القيمة.
 export default {
-  'app.title': 'فرش مارت v2.0 — محاكي سوبرماركت ثلاثي الأبعاد',
+  'app.title': 'فرش مارت',
   'lang.switch': 'English',
 
   // الواجهة
@@ -36,6 +36,8 @@ export default {
   'start.new': '🗑 لعبة جديدة',
   'confirm.newGame': 'تبي تبدأ لعبة جديدة من الصفر؟ الحفظ الحالي بينمسح.',
   'confirm.reset': 'تبي تمسح كل التقدم المحفوظ؟',
+  'confirm.yes': 'إيه، امسح',
+  'confirm.no': 'إلغاء',
   'loading': 'جاري تحميل فرش مارت…',
 
   // الإيقاف والإعدادات
@@ -75,7 +77,6 @@ export default {
   'toast.handsFull': 'يدك مشغولة',
   'toast.wrongShelf': 'هذا المنتج مو لهذا الرف',
   'toast.shelfFull': 'الرف مليان',
-  'toast.boxEmpty': 'الصندوق فضى — وديه للحاوية',
   'toast.stocked': 'عبّيت {n} {name}',
   'toast.takeTrash': 'ودّ الزبالة للحاوية',
   'toast.shelfInfo': '{name}: {stock}/{cap}',
@@ -107,6 +108,7 @@ export default {
   'toast.spillCleaned': '🧽 الأرضية نظيفة — الزبائن مبسوطين',
   'toast.saleDay': '🏷 تخفيضات المورد اليوم — كل أسعار الجملة عليها خصم 30%!',
   'toast.newDay': 'بدأ اليوم {day} — أسعار جديدة وتوصيل جديد!',
+  'toast.staffTip': '💡 زحمة؟ وظّف كاشير أو موظف تعبئة من طرفية المحل (تبويب الموظفين) عشان تلحق.',
 
   // الأهداف
   'goal.title': '🎯 أهداف اليوم',

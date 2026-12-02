@@ -1,6 +1,6 @@
 // English strings. Keys are grouped by area; {name} marks a placeholder.
 export default {
-  'app.title': 'FRESH MART v2.0 — 3D Supermarket Simulator',
+  'app.title': 'Fresh Mart',
   'lang.switch': 'العربية',
 
   // HUD
@@ -36,6 +36,8 @@ export default {
   'start.new': '🗑 New Game',
   'confirm.newGame': 'Start a completely new game? Your current save will be erased.',
   'confirm.reset': 'Reset all saved progress?',
+  'confirm.yes': 'Yes, erase',
+  'confirm.no': 'Cancel',
   'loading': 'Loading FRESH MART…',
 
   // Pause / settings
@@ -75,7 +77,6 @@ export default {
   'toast.handsFull': 'Hands full',
   'toast.wrongShelf': 'Wrong product for this shelf',
   'toast.shelfFull': 'Shelf is full',
-  'toast.boxEmpty': 'Box empty — take to dumpster',
   'toast.stocked': 'Stocked {n} {name}',
   'toast.takeTrash': 'Take trash to the dumpster',
   'toast.shelfInfo': '{name}: {stock}/{cap}',
@@ -107,6 +108,7 @@ export default {
   'toast.spillCleaned': '🧽 Floor cleaned — customers appreciate it',
   'toast.saleDay': '🏷 Supplier sale today — all wholesale prices 30% off!',
   'toast.newDay': 'Day {day} begins — new prices & delivery!',
+  'toast.staffTip': '💡 Busy? Hire a cashier or a restocker in the Store Terminal (Staff tab) so you can keep up.',
 
   // Goals
   'goal.title': "🎯 Today's goals",

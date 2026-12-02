@@ -265,7 +265,7 @@ export function updateCustomers(game, dt) {
         } else if (available.length === 0) {
           showEmoji(c, '❓', 2.5);
           runtime.stats.angry++;
-          changeRep(game, -3);
+          changeRep(game, -1); // empty shelves sting, but shouldn't crash reputation on their own
           c.state = 'angry';
           game.audio.play('error');
         } else if (c.thief && c.visits >= 2) {

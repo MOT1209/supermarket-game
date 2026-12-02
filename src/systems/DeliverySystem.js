@@ -67,10 +67,11 @@ export function convertToTrash(game, box) {
 }
 
 export function spawnDelivery(game) {
-  const count = 2 + Math.min(3, Math.floor(game.state.day / 2));
+  // Free morning delivery: 4 boxes, growing to 6 as the store gets busier.
+  const count = 4 + Math.min(2, Math.floor(game.state.day / 3));
   for (let i = 0; i < count; i++) {
     const shd = pick(game.state.shelves);
-    createBox(game, shd.productId, Math.floor(rand(4, 9)), new THREE.Vector3(-2.4 + i * 1.8, 0, 16.6));
+    createBox(game, shd.productId, Math.floor(rand(4, 9)), new THREE.Vector3((i - (count - 1) / 2) * 1.5, 0, 16.6));
   }
   showBeacon(game);
   game.audio.play('delivery');
