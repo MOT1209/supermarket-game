@@ -41,7 +41,6 @@ export default class UIManager {
     document.getElementById('resetBtn').onclick = () => {
       this.askConfirm(t('confirm.reset'), () => g.newGame());
     };
-    document.getElementById('confirmNo').onclick = () => this.hide('confirm');
     document.getElementById('closeBtn').onclick = () => { if (g.mode === 'playing') g.closeStore(); };
     document.getElementById('termClose').onclick = () => this.closeTerminal();
     document.getElementById('nextDayBtn').onclick = () => this.summary.nextDay();
@@ -70,10 +69,31 @@ export default class UIManager {
   }
 
   // In-page yes/no dialog: browser confirm() is blocked in embedded frames.
+  // Focus moves to Cancel (the safe choice), Tab stays inside the dialog, Esc
+  // cancels, and focus returns to the button that opened it.
   askConfirm(text, onYes) {
+    const yes = document.getElementById('confirmYes');
+    const no = document.getElementById('confirmNo');
+    const opener = document.activeElement;
+    const close = () => {
+      this.hide('confirm');
+      removeEventListener('keydown', onKey, true);
+      if (opener && opener.focus) opener.focus();
+    };
+    const onKey = e => {
+      // Capture listener on window runs before the game's own Escape handler; stop it there.
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); }
+      else if (e.key === 'Tab') {
+        e.preventDefault();
+        (document.activeElement === yes ? no : yes).focus();
+      }
+    };
     document.getElementById('confirmText').textContent = text;
-    document.getElementById('confirmYes').onclick = () => { this.hide('confirm'); onYes(); };
+    yes.onclick = () => { close(); onYes(); };
+    no.onclick = close;
+    addEventListener('keydown', onKey, true);
     this.show('confirm');
+    no.focus();
   }
 
   showPauseSettings() { this.show('pause'); this.pause.refresh(); }

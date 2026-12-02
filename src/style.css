@@ -64,6 +64,8 @@ body.touch canvas,#touch{touch-action:none;-webkit-user-select:none;-webkit-touc
 .tbtn:active{filter:brightness(1.4)}
 body.touch #crosshair{width:10px;height:10px;margin:-5px}
 body.touch #fps{bottom:auto;top:110px}
+/* Keep the carry line left of the E/Q/map/pause buttons. */
+body.touch #carry{left:12px;transform:none;max-width:calc(100vw - 112px)}
 @media (max-width:700px){
   #topbar{flex-wrap:nowrap;top:8px;left:8px;right:8px}
   #topbar .row{flex-wrap:nowrap;gap:6px}
@@ -74,7 +76,9 @@ body.touch #fps{bottom:auto;top:110px}
   #goals{top:52px;font-size:11px;max-width:52vw;padding:6px 9px}
   #minimap{top:52px;transform:scale(.62);transform-origin:top right}
   html[dir=rtl] #minimap{transform-origin:top left}
-  #msg{top:auto;bottom:62px;font-size:12px;max-width:58vw;white-space:normal;text-align:center}
+  /* Carry line stays on one row so the toast above it never covers it. */
+  #carry{bottom:14px;font-size:11px;padding:5px 10px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #msg{top:auto;bottom:56px;font-size:12px;max-width:58vw;white-space:normal;text-align:center}
   #prompt{font-size:12px;max-width:80vw;white-space:normal;text-align:center}
   .card{padding:16px}
   .card h1{font-size:22px}
