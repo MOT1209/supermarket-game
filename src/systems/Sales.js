@@ -19,6 +19,10 @@ export const DAY_HOURS = 13;
 // Half a unit keeps that signal useful without inventing full baskets.
 export const MISSED_UNIT_WEIGHT = 0.5;
 
+// Yesterday's demand says more about tomorrow than a day last week. Each older
+// closed day keeps 80% of the weight of the day after it.
+export const DEMAND_DECAY = 0.8;
+
 // Non-negative, finite and bounded: live sales and hand-edited saves go through
 // the same sanitizer.
 const units = (value) => {
@@ -32,8 +36,11 @@ const cash = (value) => {
 const blank = () => ({
   units: 0,
   revenue: 0,
+  onlineUnits: 0,
+  onlineRevenue: 0,
   todayUnits: 0,
   todayRevenue: 0,
+  todayOnlineUnits: 0,
   avgUnits: 0,
   avgDemand: 0
 });
@@ -44,11 +51,18 @@ export function snapshotSales(sales) {
   const out = {};
   if (!sales || typeof sales !== 'object') return out;
   for (const pid of Object.keys(PRODUCTS)) {
-    const row = sales[pid];
-    if (!row || typeof row !== 'object') continue;
-    const sold = units(row.units);
-    const earned = rounded(cash(row.revenue));
-    if (sold > 0 || earned > 0) out[pid] = { units: sold, revenue: earned };
+    const entry = sales[pid];
+    if (!entry || typeof entry !== 'object') continue;
+    const sold = units(entry.units);
+    const earned = rounded(cash(entry.revenue));
+    if (sold > 0 || earned > 0) {
+      const row = { units: sold, revenue: earned };
+      const onlineUnits = Math.min(sold, units(entry.onlineUnits));
+      const onlineRevenue = Math.min(earned, rounded(cash(entry.onlineRevenue)));
+      if (onlineUnits > 0) row.onlineUnits = onlineUnits;
+      if (onlineRevenue > 0) row.onlineRevenue = onlineRevenue;
+      out[pid] = row;
+    }
   }
   return out;
 }
@@ -76,15 +90,21 @@ export function snapshotMissed(missed) {
 // Called only after a successful checkout or completed online order, so
 // walkouts and cancelled payments never reach the ledger. Tips and order
 // bonuses stay in stats, not in product revenue.
-export function recordBasketSale(game, basket = []) {
+export function recordBasketSale(game, basket = [], channel = 'store') {
   const stats = game?.runtime?.stats;
   if (!stats) return {};
   if (!stats.sales || typeof stats.sales !== 'object') stats.sales = {};
+  const online = channel === 'online';
   for (const pid of basket) {
     if (!PRODUCTS[pid]) continue;
     const row = stats.sales[pid] || (stats.sales[pid] = { units: 0, revenue: 0 });
+    const price = currentSellPrice(game, pid);
     row.units = units(row.units) + 1;
-    row.revenue = rounded(cash(row.revenue) + currentSellPrice(game, pid));
+    row.revenue = rounded(cash(row.revenue) + price);
+    if (online) {
+      row.onlineUnits = units(row.onlineUnits) + 1;
+      row.onlineRevenue = rounded(cash(row.onlineRevenue) + price);
+    }
   }
   return stats.sales;
 }
@@ -128,9 +148,12 @@ export function buildSalesReport(state, stats = {}, window = SALES_WINDOW) {
   const today = snapshotSales(stats?.sales);
   const missedToday = snapshotMissed(stats?.missed);
   const fraction = dayFraction(state);
-  // Closed days count once; today counts only as far as it has been played.
-  const days = closed.length + fraction;
-  const scale = days > 0 ? 1 / days : 0;
+  // Older closed days fade out; today joins by the share already played. A
+  // fresh morning cannot halve the signal, and a brand-new save is not divided
+  // by a tiny fraction.
+  const weights = closed.map((_, index) => Math.pow(DEMAND_DECAY, closed.length - index));
+  const weightSum = weights.reduce((total, weight) => total + weight, fraction);
+  const scale = weightSum > 0 ? 1 / weightSum : 0;
 
   const products = {};
   for (const pid of Object.keys(PRODUCTS)) products[pid] = blank();
@@ -144,16 +167,21 @@ export function buildSalesReport(state, stats = {}, window = SALES_WINDOW) {
       if (sale) {
         row.units += sold;
         row.revenue = rounded(row.revenue + sale.revenue);
+        row.onlineUnits += sale.onlineUnits || 0;
+        row.onlineRevenue = rounded(row.onlineRevenue + (sale.onlineRevenue || 0));
         if (isToday) {
           row.todayUnits = sold;
           row.todayRevenue = sale.revenue;
+          row.todayOnlineUnits = sale.onlineUnits || 0;
         }
       }
       row.avgUnits += sold * weight;
       row.avgDemand += (sold + lost) * weight;
     }
   };
-  for (const row of closed) merge(snapshotSales(row?.sales), snapshotMissed(row?.missed), 1, false);
+  closed.forEach((row, index) => {
+    merge(snapshotSales(row?.sales), snapshotMissed(row?.missed), weights[index], false);
+  });
   merge(today, missedToday, fraction, true);
 
   for (const pid of Object.keys(products)) {

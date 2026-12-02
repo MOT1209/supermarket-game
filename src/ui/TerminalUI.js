@@ -84,7 +84,7 @@ export default class TerminalUI {
         const sold = sales.products[pid];
         const order = orderSuggestion(g.state, pid, sales, incoming[pid] || 0);
         const soldLine = sold.units
-          ? `<div class="small">Sold today ${sold.todayUnits} · last ${sales.days}d ${sold.units} units · ${money(sold.revenue)} (${sold.avgUnits.toFixed(1)}/day)</div>`
+          ? `<div class="small">Sold today ${sold.todayUnits}${sold.todayOnlineUnits ? ` (${sold.todayOnlineUnits} online)` : ''} · last ${sales.days}d ${sold.units} units · ${money(sold.revenue)} (${sold.avgUnits.toFixed(1)}/day)</div>`
           : '<div class="small">No sales recorded yet</div>';
         const hours = stockCoverHours(order.stock, sold.avgDemand);
         const hoursLine =

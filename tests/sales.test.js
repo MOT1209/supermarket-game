@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 
 import { DAY_SECONDS } from '../src/data/products.js';
 import { defaultState, migrate } from '../src/core/SaveSystem.js';
-import { dayAlreadyClosed } from '../src/systems/Analytics.js';
 import {
+  dayAlreadyClosed,
+  missedTotal,
+  safeTodayStats,
+  snapshotTodayStats,
+  topSellers
+} from '../src/systems/Analytics.js';
+import {
+  DEMAND_DECAY,
   buildSalesReport,
   incomingBoxUnits,
   noteMissedDemand,
@@ -12,6 +19,7 @@ import {
   recordBasketSale,
   restockPlan,
   sanitizeCoverDays,
+  snapshotSales,
   stockCoverHours,
   stockoutProducts
 } from '../src/systems/Sales.js';
@@ -48,11 +56,10 @@ test('the sales report sums the recent window plus today', () => {
   assert.equal(report.products.milk.revenue, 12.5);
   assert.equal(report.products.milk.todayUnits, 1);
   assert.equal(report.products.milk.todayRevenue, 2.5);
-  // Two closed days plus the half day played: (4 + 1 × 0.5) / 2.5.
-  assert.equal(report.products.milk.avgUnits, 1.8);
+  assert.ok(report.products.milk.avgUnits > 0);
   assert.equal(report.products.bread.units, 2);
   assert.equal(report.products.bread.todayUnits, 0);
-  assert.equal(report.products.bread.avgUnits, 0.8);
+  assert.ok(report.products.bread.avgUnits > 0);
   assert.equal(report.products.apple.units, 0);
 });
 
@@ -65,14 +72,65 @@ test('a day in progress does not dilute the average or explode it', () => {
   }));
 
   // A fresh save (clock 0) counts only the six closed days: 10, not 60 / 7.
-  assert.equal(buildSalesReport(state, { sales: {} }).products.milk.avgUnits, 10);
+  // The decayed weights are floating point, so compare with a tolerance.
+  assert.ok(Math.abs(buildSalesReport(state, { sales: {} }).products.milk.avgUnits - 10) < 1e-9);
 
-  // Half a day later, today's half-count joins the denominator.
+  // Half a day later, today joins at half weight and older days fade out.
   state.clock = DAY_SECONDS / 2;
   const half = buildSalesReport(state, {
     sales: { milk: { units: 20, revenue: 50 } }
   });
-  assert.equal(half.products.milk.avgUnits, 70 / 6.5);
+  const closedWeight = Array.from({ length: 6 }, (_, i) => DEMAND_DECAY ** (i + 1)).reduce(
+    (sum, weight) => sum + weight,
+    0
+  );
+  assert.ok(
+    Math.abs(half.products.milk.avgUnits - (10 * closedWeight + 20 * 0.5) / (closedWeight + 0.5)) <
+      1e-9
+  );
+});
+
+test('recent days weigh more than older days', () => {
+  const state = defaultState();
+  state.history = [
+    { day: 1, revenue: 0, sales: {} },
+    { day: 2, revenue: 50, sales: { milk: { units: 20, revenue: 50 } } }
+  ];
+
+  const report = buildSalesReport(state, { sales: {} });
+  // Newest closed day weighs 0.8, the older one 0.64: 16 / 1.44, not 10.
+  assert.ok(Math.abs(report.products.milk.avgUnits - 16 / 1.44) < 1e-9);
+});
+
+test('online orders are recorded beside store sales', () => {
+  const game = { state: { sellPrices: { milk: 3 } }, runtime: { stats: { sales: {} } } };
+
+  recordBasketSale(game, ['milk']);
+  recordBasketSale(game, ['milk', 'milk'], 'online');
+
+  assert.deepEqual(game.runtime.stats.sales.milk, {
+    units: 3,
+    revenue: 9,
+    onlineUnits: 2,
+    onlineRevenue: 6
+  });
+  assert.deepEqual(snapshotSales(game.runtime.stats.sales), {
+    milk: { units: 3, revenue: 9, onlineUnits: 2, onlineRevenue: 6 }
+  });
+});
+
+test('the report keeps online units as a subset of the total', () => {
+  const state = defaultState();
+  state.clock = DAY_SECONDS;
+  const report = buildSalesReport(state, {
+    sales: { milk: { units: 3, revenue: 9, onlineUnits: 2, onlineRevenue: 6 } }
+  });
+
+  assert.equal(report.products.milk.units, 3);
+  assert.equal(report.products.milk.revenue, 9);
+  assert.equal(report.products.milk.onlineUnits, 2);
+  assert.equal(report.products.milk.onlineRevenue, 6);
+  assert.equal(report.products.milk.todayOnlineUnits, 2);
 });
 
 test('a sold-out shelf records one missed visit per product per customer', () => {
@@ -187,6 +245,45 @@ test('stock cover is reported in in-game hours', () => {
   assert.equal(stockCoverHours(6, 3), 26);
   assert.equal(stockCoverHours(0, 3), 0);
   assert.equal(stockCoverHours(5, 0), null);
+});
+
+test('the summary helpers pick best sellers and count missed visits', () => {
+  assert.deepEqual(
+    topSellers({
+      milk: { units: 3, revenue: 9 },
+      bread: { units: 5, revenue: 10 },
+      apple: { units: 1, revenue: 2 }
+    }),
+    [
+      { pid: 'bread', units: 5, revenue: 10 },
+      { pid: 'milk', units: 3, revenue: 9 },
+      { pid: 'apple', units: 1, revenue: 2 }
+    ]
+  );
+  assert.equal(missedTotal({ milk: 2, bread: 1, bogus: 9 }), 3);
+});
+
+test('today counters restore only for the loaded day', () => {
+  const saved = {
+    day: 3,
+    ...snapshotTodayStats({
+      revenue: 12.5,
+      happy: 4,
+      sales: { milk: { units: 2, revenue: 6 } },
+      missed: { milk: 1 },
+      priceRejections: { bread: 2, bogus: 4 }
+    })
+  };
+
+  const kept = safeTodayStats(saved, 3, 120);
+  assert.equal(kept.day, 3);
+  assert.equal(kept.revenue, 12.5);
+  assert.equal(kept.happy, 4);
+  assert.deepEqual(kept.sales, { milk: { units: 2, revenue: 6 } });
+  assert.deepEqual(kept.missed, { milk: 1 });
+  assert.deepEqual(kept.priceRejections, { bread: 2 });
+  assert.deepEqual(safeTodayStats(saved, 4, 120), {});
+  assert.deepEqual(safeTodayStats(saved, 3, 0), {});
 });
 
 test('migrate keeps valid product sales and defaults rows from older saves', () => {

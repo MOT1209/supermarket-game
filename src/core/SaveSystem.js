@@ -21,6 +21,7 @@ import {
 } from '../data/build.js';
 import { rounded } from '../utils/math.js';
 import { ACHIEVEMENT_IDS } from '../systems/Achievements.js';
+import { safeTodayStats } from '../systems/Analytics.js';
 import {
   TARGET_COVER_DAYS,
   sanitizeCoverDays,
@@ -84,6 +85,7 @@ export function defaultState() {
     viewMode: 'first',
     reputation: REPUTATION_START,
     clock: 0,
+    todayStats: {},
     lifetimeRevenue: 0,
     achievements: [],
     history: []
@@ -308,6 +310,7 @@ export function migrate(data) {
       : base.sensitivity;
   m.volume = safeNumber(m.volume, 0.8, 0, 1);
   m.coverDays = sanitizeCoverDays(data.coverDays ?? base.coverDays);
+  m.todayStats = safeTodayStats(data.todayStats, m.day, m.clock);
   m.graphics = GRAPHICS_MODES.has(m.graphics) ? m.graphics : base.graphics;
   m.playerModel = m.playerModel === 'female' ? 'female' : 'male';
   m.viewMode = m.viewMode === 'second' ? 'shoulder' : m.viewMode;
