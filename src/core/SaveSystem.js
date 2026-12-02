@@ -34,6 +34,7 @@ export function defaultState() {
     dayStats: freshStats(),
     objectives: null,    // generated at the start of each day
     saleDay: false,
+    tipStaffShown: false, // one-time "hire staff" hint
     clock: 0,
     lifetimeRevenue: 0,
     boxes: null // null = today's delivery not spawned yet; array = saved boxes

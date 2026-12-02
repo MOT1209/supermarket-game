@@ -108,6 +108,7 @@ export default {
   'toast.spillCleaned': '🧽 Floor cleaned — customers appreciate it',
   'toast.saleDay': '🏷 Supplier sale today — all wholesale prices 30% off!',
   'toast.newDay': 'Day {day} begins — new prices & delivery!',
+  'toast.staffTip': '💡 Busy? Hire a cashier or a restocker in the Store Terminal (Staff tab) so you can keep up.',
 
   // Goals
   'goal.title': "🎯 Today's goals",

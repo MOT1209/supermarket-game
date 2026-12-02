@@ -131,10 +131,10 @@ export default class UIManager {
     c.style.opacity = 1;
   }
 
-  toast(msg) {
+  toast(msg, seconds = 2.4) {
     this.el.msg.textContent = msg;
     this.el.msg.style.opacity = 1;
-    this.game.toastTimer = 2.4;
+    this.game.toastTimer = seconds;
   }
 
   openTerminal() {
